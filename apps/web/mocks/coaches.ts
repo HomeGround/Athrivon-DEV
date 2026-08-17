@@ -1,0 +1,178 @@
+// Static placeholder data for the public "Elite coaches" directory
+// (/coaches). No coach-search backend exists yet — this stands in for a
+// real listing/ranking API until the marketplace side of the platform is
+// built. Photos are pulled from public placeholder-image services
+// (i.pravatar.cc / picsum.photos) rather than real coach photography.
+
+export interface DemoCoachListing {
+  id: string;
+  name: string;
+  sport: string;
+  city: string;
+  rating: number;
+  reviewCount: number;
+  experienceYears: number;
+  pricePerSession: number;
+  verified: boolean;
+  avatarUrl: string;
+  bannerUrl: string;
+}
+
+export const demoCoachListings: DemoCoachListing[] = [
+  {
+    id: "coach-1",
+    name: "Ravi Kumar",
+    sport: "Badminton",
+    city: "Bangalore",
+    rating: 4.9,
+    reviewCount: 87,
+    experienceYears: 12,
+    pricePerSession: 900,
+    verified: true,
+    avatarUrl: "https://i.pravatar.cc/200?img=12",
+    bannerUrl: "https://picsum.photos/seed/coach-1-badminton/600/300",
+  },
+  {
+    id: "coach-2",
+    name: "Priya Singh",
+    sport: "Swimming",
+    city: "Mumbai",
+    rating: 4.8,
+    reviewCount: 64,
+    experienceYears: 8,
+    pricePerSession: 750,
+    verified: true,
+    avatarUrl: "https://i.pravatar.cc/200?img=47",
+    bannerUrl: "https://picsum.photos/seed/coach-2-swimming/600/300",
+  },
+  {
+    id: "coach-3",
+    name: "Ananya Krishnan",
+    sport: "Table Tennis",
+    city: "Chennai",
+    rating: 4.8,
+    reviewCount: 58,
+    experienceYears: 7,
+    pricePerSession: 650,
+    verified: true,
+    avatarUrl: "https://i.pravatar.cc/200?img=45",
+    bannerUrl: "https://picsum.photos/seed/coach-3-table-tennis/600/300",
+  },
+  {
+    id: "coach-4",
+    name: "Arjun Mehta",
+    sport: "Tennis",
+    city: "Delhi",
+    rating: 4.7,
+    reviewCount: 52,
+    experienceYears: 10,
+    pricePerSession: 800,
+    verified: true,
+    avatarUrl: "https://i.pravatar.cc/200?img=13",
+    bannerUrl: "https://picsum.photos/seed/coach-4-tennis/600/300",
+  },
+  {
+    id: "coach-5",
+    name: "Meera Reddy",
+    sport: "Roller Skating",
+    city: "Hyderabad",
+    rating: 4.9,
+    reviewCount: 43,
+    experienceYears: 6,
+    pricePerSession: 600,
+    verified: true,
+    avatarUrl: "https://i.pravatar.cc/200?img=32",
+    bannerUrl: "https://picsum.photos/seed/coach-5-roller-skating/600/300",
+  },
+  {
+    id: "coach-6",
+    name: "Sanjay Patel",
+    sport: "Basketball",
+    city: "Pune",
+    rating: 4.6,
+    reviewCount: 39,
+    experienceYears: 9,
+    pricePerSession: 700,
+    verified: true,
+    avatarUrl: "https://i.pravatar.cc/200?img=51",
+    bannerUrl: "https://picsum.photos/seed/coach-6-basketball/600/300",
+  },
+  {
+    id: "coach-7",
+    name: "Farhan Ali",
+    sport: "Billiards",
+    city: "Kolkata",
+    rating: 4.5,
+    reviewCount: 31,
+    experienceYears: 5,
+    pricePerSession: 500,
+    verified: false,
+    avatarUrl: "https://i.pravatar.cc/200?img=53",
+    bannerUrl: "https://picsum.photos/seed/coach-7-billiards/600/300",
+  },
+  {
+    id: "coach-8",
+    name: "Divya Nair",
+    sport: "Pickleball",
+    city: "Ahmedabad",
+    rating: 4.7,
+    reviewCount: 28,
+    experienceYears: 4,
+    pricePerSession: 450,
+    verified: true,
+    avatarUrl: "https://i.pravatar.cc/200?img=29",
+    bannerUrl: "https://picsum.photos/seed/coach-8-pickleball/600/300",
+  },
+  {
+    id: "coach-9",
+    name: "Vikram Nair",
+    sport: "Basketball",
+    city: "Mumbai",
+    rating: 4.6,
+    reviewCount: 45,
+    experienceYears: 11,
+    pricePerSession: 850,
+    verified: true,
+    avatarUrl: "https://i.pravatar.cc/200?img=15",
+    bannerUrl: "https://picsum.photos/seed/coach-9-basketball/600/300",
+  },
+  {
+    id: "coach-10",
+    name: "Karan Malhotra",
+    sport: "Swimming",
+    city: "Chennai",
+    rating: 4.8,
+    reviewCount: 36,
+    experienceYears: 8,
+    pricePerSession: 700,
+    verified: true,
+    avatarUrl: "https://i.pravatar.cc/200?img=8",
+    bannerUrl: "https://picsum.photos/seed/coach-10-swimming/600/300",
+  },
+  {
+    id: "coach-11",
+    name: "Neha Kapoor",
+    sport: "Tennis",
+    city: "Bangalore",
+    rating: 4.7,
+    reviewCount: 41,
+    experienceYears: 6,
+    pricePerSession: 600,
+    verified: true,
+    avatarUrl: "https://i.pravatar.cc/200?img=65",
+    bannerUrl: "https://picsum.photos/seed/coach-11-tennis/600/300",
+  },
+  {
+    id: "coach-12",
+    name: "Rohan Desai",
+    sport: "Table Tennis",
+    city: "Pune",
+    rating: 4.9,
+    reviewCount: 22,
+    experienceYears: 5,
+    pricePerSession: 550,
+    verified: false,
+    avatarUrl: "https://i.pravatar.cc/200?img=36",
+    bannerUrl: "https://picsum.photos/seed/coach-12-table-tennis/600/300",
+  },
+];

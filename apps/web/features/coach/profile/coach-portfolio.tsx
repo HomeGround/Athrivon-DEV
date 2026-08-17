@@ -1,0 +1,79 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { AboutSection } from "./about-section";
+import { AchievementsSection } from "./achievements-section";
+import { CertificationsSection } from "./certifications-section";
+import { ExperienceSection } from "./experience-section";
+import { MediaGallerySection } from "./media-gallery-section";
+import { ProfileHeaderCard } from "./profile-header-card";
+import { SkillsSection } from "./skills-section";
+import { SportsSection } from "./sports-section";
+import { TestimonialsSection } from "./testimonials-section";
+import type { CoachProfile } from "@/lib/api/types";
+import { VenuesNearYou } from "./venues-near-you";
+
+// CSS alone can't reliably match the sidebar's height to the main column:
+// a grid's auto-sized row is sized by each item's content-based height, so a
+// flex child that could shrink (flex-1 + min-h-0) never actually gets
+// clipped by its sibling column — the whole row just grows to fit everything
+// and internal scrolling never engages. Measuring the main column's real
+// height and applying it directly is the reliable way to cap the sidebar.
+export function CoachPortfolio({
+  profile,
+  fullName,
+  email,
+  mobile,
+}: {
+  profile: CoachProfile;
+  fullName: string;
+  email: string;
+  mobile: string | null;
+}) {
+  const mainRef = useRef<HTMLDivElement>(null);
+  const [sidebarHeight, setSidebarHeight] = useState<number | null>(null);
+
+  useEffect(() => {
+    const mainEl = mainRef.current;
+    if (!mainEl) return;
+
+    const desktopQuery = window.matchMedia("(min-width: 1024px)");
+
+    function measure() {
+      setSidebarHeight(desktopQuery.matches ? (mainEl?.offsetHeight ?? null) : null);
+    }
+
+    measure();
+    const resizeObserver = new ResizeObserver(measure);
+    resizeObserver.observe(mainEl);
+    desktopQuery.addEventListener("change", measure);
+
+    return () => {
+      resizeObserver.disconnect();
+      desktopQuery.removeEventListener("change", measure);
+    };
+  }, []);
+
+  return (
+    <div className="mx-auto grid w-full max-w-6xl grid-cols-1 gap-6 px-4 pb-16 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start xl:max-w-[1320px]">
+      <div ref={mainRef} className="min-w-0 space-y-6">
+        <ProfileHeaderCard profile={profile} fullName={fullName} email={email} mobile={mobile} />
+        <AboutSection bio={profile.bio} />
+        <SportsSection sports={profile.sports} />
+        <ExperienceSection experiences={profile.experiences} />
+        <CertificationsSection certifications={profile.certifications} />
+        <SkillsSection skills={profile.skills} />
+        <AchievementsSection achievements={profile.achievements} />
+        <MediaGallerySection mediaItems={profile.mediaItems} />
+        <TestimonialsSection />
+      </div>
+
+      <aside
+        className="flex flex-col gap-6 lg:min-h-0"
+        style={sidebarHeight ? { height: sidebarHeight } : undefined}
+      >
+        <VenuesNearYou />
+      </aside>
+    </div>
+  );
+}

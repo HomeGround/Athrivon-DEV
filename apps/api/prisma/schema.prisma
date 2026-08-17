@@ -1,0 +1,148 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  ATHLETE         @map("athlete")
+  COACH           @map("coach")
+  COACH_ASSISTANT @map("coach_assistant")
+  VENUE           @map("venue")
+}
+
+model User {
+  id         String   @id @default(cuid())
+  supabaseId String   @unique @map("supabase_id")
+  email      String   @unique
+  fullName   String   @map("full_name")
+  mobile     String?
+  role       Role
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  coachProfile CoachProfile?
+
+  @@map("users")
+}
+
+model CoachProfile {
+  id              String   @id @default(cuid())
+  userId          String   @unique @map("user_id")
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  avatarUrl       String?  @map("avatar_url")
+  coverImageUrl   String?  @map("cover_image_url")
+  headline        String?
+  location        String?
+  bio             String?
+  skills          String[] @default([])
+
+  primaryAddressStreet    String? @map("primary_address_street")
+  primaryAddressLocality  String? @map("primary_address_locality")
+  primaryAddressCity      String? @map("primary_address_city")
+  primaryAddressState     String? @map("primary_address_state")
+  primaryAddressCountry   String? @map("primary_address_country")
+  primaryAddressZipcode   String? @map("primary_address_zipcode")
+
+  temporaryAddressStreet   String? @map("temporary_address_street")
+  temporaryAddressLocality String? @map("temporary_address_locality")
+  temporaryAddressCity     String? @map("temporary_address_city")
+  temporaryAddressState    String? @map("temporary_address_state")
+  temporaryAddressCountry  String? @map("temporary_address_country")
+  temporaryAddressZipcode  String? @map("temporary_address_zipcode")
+
+  sports          CoachSport[]
+  experiences     CoachExperience[]
+  certifications  CoachCertification[]
+  achievements    CoachAchievement[]
+  mediaItems      CoachMediaItem[]
+
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@map("coach_profiles")
+}
+
+model CoachSport {
+  id              String       @id @default(cuid())
+  coachProfileId  String       @map("coach_profile_id")
+  coachProfile    CoachProfile @relation(fields: [coachProfileId], references: [id], onDelete: Cascade)
+  sport           String
+  experienceYears Int          @map("experience_years")
+  pricePerSession Int          @map("price_per_session")
+  isPrimary       Boolean      @default(false) @map("is_primary")
+  sortOrder       Int          @default(0) @map("sort_order")
+  createdAt       DateTime     @default(now()) @map("created_at")
+  updatedAt       DateTime     @updatedAt @map("updated_at")
+
+  @@unique([coachProfileId, sport])
+  @@map("coach_sports")
+}
+
+model CoachExperience {
+  id             String       @id @default(cuid())
+  coachProfileId String       @map("coach_profile_id")
+  coachProfile   CoachProfile @relation(fields: [coachProfileId], references: [id], onDelete: Cascade)
+  title          String
+  organization   String
+  location       String?
+  startDate      DateTime     @map("start_date")
+  endDate        DateTime?    @map("end_date")
+  description    String?
+  sortOrder      Int          @default(0) @map("sort_order")
+  createdAt      DateTime     @default(now()) @map("created_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
+
+  @@map("coach_experiences")
+}
+
+model CoachCertification {
+  id             String       @id @default(cuid())
+  coachProfileId String       @map("coach_profile_id")
+  coachProfile   CoachProfile @relation(fields: [coachProfileId], references: [id], onDelete: Cascade)
+  title          String
+  issuer         String
+  issueYear      Int?         @map("issue_year")
+  credentialUrl  String?      @map("credential_url")
+  sortOrder      Int          @default(0) @map("sort_order")
+  createdAt      DateTime     @default(now()) @map("created_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
+
+  @@map("coach_certifications")
+}
+
+model CoachAchievement {
+  id             String       @id @default(cuid())
+  coachProfileId String       @map("coach_profile_id")
+  coachProfile   CoachProfile @relation(fields: [coachProfileId], references: [id], onDelete: Cascade)
+  title          String
+  year           Int?
+  description    String?
+  sortOrder      Int          @default(0) @map("sort_order")
+  createdAt      DateTime     @default(now()) @map("created_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
+
+  @@map("coach_achievements")
+}
+
+enum CoachMediaType {
+  IMAGE @map("image")
+  VIDEO @map("video")
+}
+
+model CoachMediaItem {
+  id             String         @id @default(cuid())
+  coachProfileId String         @map("coach_profile_id")
+  coachProfile   CoachProfile   @relation(fields: [coachProfileId], references: [id], onDelete: Cascade)
+  url            String
+  type           CoachMediaType @default(IMAGE)
+  caption        String?
+  sortOrder      Int            @default(0) @map("sort_order")
+  createdAt      DateTime       @default(now()) @map("created_at")
+
+  @@map("coach_media_items")
+}

@@ -1,0 +1,15 @@
+-- AlterTable
+ALTER TABLE "coach_profiles" DROP COLUMN "permanent_address",
+DROP COLUMN "residential_address",
+ADD COLUMN     "primary_address_street" TEXT,
+ADD COLUMN     "primary_address_locality" TEXT,
+ADD COLUMN     "primary_address_city" TEXT,
+ADD COLUMN     "primary_address_state" TEXT,
+ADD COLUMN     "primary_address_country" TEXT,
+ADD COLUMN     "primary_address_zipcode" TEXT,
+ADD COLUMN     "temporary_address_street" TEXT,
+ADD COLUMN     "temporary_address_locality" TEXT,
+ADD COLUMN     "temporary_address_city" TEXT,
+ADD COLUMN     "temporary_address_state" TEXT,
+ADD COLUMN     "temporary_address_country" TEXT,
+ADD COLUMN     "temporary_address_zipcode" TEXT;
