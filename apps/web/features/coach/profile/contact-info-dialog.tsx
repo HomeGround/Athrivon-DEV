@@ -23,7 +23,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { cityOptions } from "@/lib/constants";
+import type { City } from "@/lib/api/types";
 
 function AddressFieldset({
   idPrefix,
@@ -101,19 +101,22 @@ function AddressFieldset({
 export function ContactInfoDialog({
   email,
   mobile,
-  location,
+  cityId,
+  cityOptions,
   primaryAddress,
   temporaryAddress,
 }: {
   email: string;
   mobile: string | null;
-  location: string | null;
+  cityId: string | null;
+  /** The platform's active city catalog, for the city picker. */
+  cityOptions: City[];
   primaryAddress: AddressFields;
   temporaryAddress: AddressFields;
 }) {
   const [open, setOpen] = useState(false);
   const [mobileValue, setMobileValue] = useState(mobile ?? "");
-  const [locationValue, setLocationValue] = useState(location ?? "");
+  const [cityIdValue, setCityIdValue] = useState(cityId ?? "");
   const [primary, setPrimary] = useState<AddressFields>(primaryAddress);
   const [temporary, setTemporary] = useState<AddressFields>(temporaryAddress);
   const { saving, error, save } = useSaveAction(() => setOpen(false));
@@ -123,7 +126,7 @@ export function ContactInfoDialog({
     void save(() =>
       Promise.all([
         updateMobile(mobileValue || null),
-        updateProfileHeader({ location: locationValue || null }),
+        updateProfileHeader({ cityId: cityIdValue || null }),
         updateAddresses({
           primaryAddressStreet: primary.street || null,
           primaryAddressLocality: primary.locality || null,
@@ -150,7 +153,7 @@ export function ContactInfoDialog({
         setOpen(next);
         if (next) {
           setMobileValue(mobile ?? "");
-          setLocationValue(location ?? "");
+          setCityIdValue(cityId ?? "");
           setPrimary(primaryAddress);
           setTemporary(temporaryAddress);
         }
@@ -190,14 +193,14 @@ export function ContactInfoDialog({
 
           <div className="space-y-2">
             <Label>City</Label>
-            <Select value={locationValue} onValueChange={(value) => setLocationValue(value ?? "")}>
+            <Select value={cityIdValue} onValueChange={(value) => setCityIdValue(value ?? "")}>
               <SelectTrigger className="h-11 w-full justify-between">
                 <SelectValue placeholder="Select a city" />
               </SelectTrigger>
               <SelectContent>
                 {cityOptions.map((city) => (
-                  <SelectItem key={city} value={city}>
-                    {city}
+                  <SelectItem key={city.id} value={city.id}>
+                    {city.name}
                   </SelectItem>
                 ))}
               </SelectContent>

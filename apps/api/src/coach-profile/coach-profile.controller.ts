@@ -6,33 +6,108 @@ import {
   Patch,
   Post,
   Req,
+  UploadedFile,
+  UseInterceptors,
 } from "@nestjs/common";
+import { FileInterceptor } from "@nestjs/platform-express";
 import { SupabaseAuth } from "../auth/decorators/supabase-auth.decorator";
 import type { AuthenticatedRequest } from "../auth/guards/supabase-auth.guard";
+import { StorageService } from "../storage/storage.service";
+import {
+  IMAGE_MIME_TYPES,
+  RESUME_MIME_TYPES,
+  UPLOAD_INTERCEPTOR_LIMITS,
+  VIDEO_MIME_TYPES,
+  validateUploadFile,
+} from "../storage/upload-validation";
 import { CoachProfileService } from "./coach-profile.service";
 import {
   AchievementDto,
   CertificationDto,
   CoachSportDto,
   ExperienceDto,
-  MediaItemDto,
   ProfileHeaderDto,
   UpdateAddressesDto,
   UpdateBioDto,
+  UpdateMediaCaptionDto,
   UpdateSkillsDto,
+  UploadMediaDto,
 } from "./dto/coach-profile.dto";
+
+const MEDIA_MIME_TYPES = [...IMAGE_MIME_TYPES, ...VIDEO_MIME_TYPES];
 
 @Controller("coach-profile")
 @SupabaseAuth()
 export class CoachProfileController {
-  constructor(private readonly service: CoachProfileService) {}
+  constructor(
+    private readonly service: CoachProfileService,
+    private readonly storage: StorageService,
+  ) {}
 
   @Patch("header")
-  updateHeader(
+  async updateHeader(
     @Req() req: AuthenticatedRequest,
     @Body() body: ProfileHeaderDto,
   ) {
-    return this.service.updateHeader(req.user, body);
+    const profile = await this.service.updateHeader(req.user, body);
+    return this.storage.withProfileUrls(profile);
+  }
+
+  @Post("header/avatar")
+  @UseInterceptors(
+    FileInterceptor("file", { limits: UPLOAD_INTERCEPTOR_LIMITS }),
+  )
+  async uploadAvatar(
+    @Req() req: AuthenticatedRequest,
+    @UploadedFile() file?: Express.Multer.File,
+  ) {
+    validateUploadFile(file, IMAGE_MIME_TYPES);
+    const profile = await this.service.uploadAvatar(req.user, file);
+    return this.storage.withProfileUrls(profile);
+  }
+
+  @Delete("header/avatar")
+  async removeAvatar(@Req() req: AuthenticatedRequest) {
+    const profile = await this.service.removeAvatar(req.user);
+    return this.storage.withProfileUrls(profile);
+  }
+
+  @Post("header/cover")
+  @UseInterceptors(
+    FileInterceptor("file", { limits: UPLOAD_INTERCEPTOR_LIMITS }),
+  )
+  async uploadCoverImage(
+    @Req() req: AuthenticatedRequest,
+    @UploadedFile() file?: Express.Multer.File,
+  ) {
+    validateUploadFile(file, IMAGE_MIME_TYPES);
+    const profile = await this.service.uploadCoverImage(req.user, file);
+    return this.storage.withProfileUrls(profile);
+  }
+
+  @Delete("header/cover")
+  async removeCoverImage(@Req() req: AuthenticatedRequest) {
+    const profile = await this.service.removeCoverImage(req.user);
+    return this.storage.withProfileUrls(profile);
+  }
+
+  @Post("resume")
+  @UseInterceptors(
+    FileInterceptor("file", { limits: UPLOAD_INTERCEPTOR_LIMITS }),
+  )
+  async uploadResume(
+    @Req() req: AuthenticatedRequest,
+    @UploadedFile() file?: Express.Multer.File,
+  ) {
+    validateUploadFile(file, RESUME_MIME_TYPES);
+    const profile = await this.service.uploadResume(req.user, file);
+    return this.storage.withProfileUrls(profile);
+  }
+
+  @Delete("resume")
+  async removeResume(@Req() req: AuthenticatedRequest) {
+    const profile = await this.service.removeResume(req.user);
+    return this.storage.withProfileUrls(profile);
   }
 
   @Post("sports")
@@ -55,24 +130,30 @@ export class CoachProfileController {
   }
 
   @Patch("bio")
-  updateBio(@Req() req: AuthenticatedRequest, @Body() body: UpdateBioDto) {
-    return this.service.updateBio(req.user, body.bio);
+  async updateBio(
+    @Req() req: AuthenticatedRequest,
+    @Body() body: UpdateBioDto,
+  ) {
+    const profile = await this.service.updateBio(req.user, body.bio);
+    return this.storage.withProfileUrls(profile);
   }
 
   @Patch("addresses")
-  updateAddresses(
+  async updateAddresses(
     @Req() req: AuthenticatedRequest,
     @Body() body: UpdateAddressesDto,
   ) {
-    return this.service.updateAddresses(req.user, body);
+    const profile = await this.service.updateAddresses(req.user, body);
+    return this.storage.withProfileUrls(profile);
   }
 
   @Patch("skills")
-  updateSkills(
+  async updateSkills(
     @Req() req: AuthenticatedRequest,
     @Body() body: UpdateSkillsDto,
   ) {
-    return this.service.updateSkills(req.user, body.skills);
+    const profile = await this.service.updateSkills(req.user, body.skills);
+    return this.storage.withProfileUrls(profile);
   }
 
   @Post("experiences")
@@ -141,9 +222,28 @@ export class CoachProfileController {
     return this.service.deleteAchievement(req.user, id);
   }
 
-  @Post("media")
-  addMediaItem(@Req() req: AuthenticatedRequest, @Body() body: MediaItemDto) {
-    return this.service.addMediaItem(req.user, body);
+  @Post("media/upload")
+  @UseInterceptors(
+    FileInterceptor("file", { limits: UPLOAD_INTERCEPTOR_LIMITS }),
+  )
+  async uploadMediaItem(
+    @Req() req: AuthenticatedRequest,
+    @Body() body: UploadMediaDto,
+    @UploadedFile() file?: Express.Multer.File,
+  ) {
+    validateUploadFile(file, MEDIA_MIME_TYPES);
+    const item = await this.service.uploadMediaItem(req.user, body, file);
+    return this.storage.withMediaItemUrl(item);
+  }
+
+  @Patch("media/:id")
+  async updateMediaCaption(
+    @Req() req: AuthenticatedRequest,
+    @Param("id") id: string,
+    @Body() body: UpdateMediaCaptionDto,
+  ) {
+    const item = await this.service.updateMediaCaption(req.user, id, body);
+    return this.storage.withMediaItemUrl(item);
   }
 
   @Delete("media/:id")

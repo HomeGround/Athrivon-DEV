@@ -8,7 +8,11 @@ const userWithCoachProfile = Prisma.validator<Prisma.UserDefaultArgs>()({
   include: {
     coachProfile: {
       include: {
-        sports: { orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }] },
+        city: true,
+        sports: {
+          include: { sport: true },
+          orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }],
+        },
         experiences: { orderBy: { sortOrder: "asc" } },
         certifications: { orderBy: { sortOrder: "asc" } },
         achievements: { orderBy: { sortOrder: "asc" } },

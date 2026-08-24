@@ -4,10 +4,26 @@
 
 export type DbRole = "ATHLETE" | "COACH" | "COACH_ASSISTANT" | "VENUE";
 
+export interface Sport {
+  id: string;
+  name: string;
+  slug: string;
+  isActive: boolean;
+  sortOrder: number;
+}
+
+export interface City {
+  id: string;
+  name: string;
+  isActive: boolean;
+  sortOrder: number;
+}
+
 export interface CoachSport {
   id: string;
   coachProfileId: string;
-  sport: string;
+  sportId: string;
+  sport: Sport;
   experienceYears: number;
   pricePerSession: number;
   isPrimary: boolean;
@@ -70,8 +86,11 @@ export interface CoachProfile {
   userId: string;
   avatarUrl: string | null;
   coverImageUrl: string | null;
+  resumeUrl: string | null;
+  resumeFileName: string | null;
   headline: string | null;
-  location: string | null;
+  cityId: string | null;
+  city: City | null;
   bio: string | null;
   skills: string[];
   primaryAddressStreet: string | null;

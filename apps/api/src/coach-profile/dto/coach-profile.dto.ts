@@ -8,25 +8,20 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
+  MaxLength,
   Min,
 } from "class-validator";
 
+export const MEDIA_CAPTION_MAX_LENGTH = 100;
+
 export class ProfileHeaderDto {
-  @IsOptional()
-  @IsString()
-  avatarUrl?: string | null;
-
-  @IsOptional()
-  @IsString()
-  coverImageUrl?: string | null;
-
   @IsOptional()
   @IsString()
   headline?: string | null;
 
   @IsOptional()
   @IsString()
-  location?: string | null;
+  cityId?: string | null;
 }
 
 export class UpdateBioDto {
@@ -151,23 +146,27 @@ export class AchievementDto {
   description?: string | null;
 }
 
-export class MediaItemDto {
-  @IsString()
-  @IsNotEmpty()
-  url!: string;
-
+export class UploadMediaDto {
   @IsIn(["IMAGE", "VIDEO"])
   type!: "IMAGE" | "VIDEO";
 
   @IsOptional()
   @IsString()
+  @MaxLength(MEDIA_CAPTION_MAX_LENGTH)
+  caption?: string | null;
+}
+
+export class UpdateMediaCaptionDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(MEDIA_CAPTION_MAX_LENGTH)
   caption?: string | null;
 }
 
 export class CoachSportDto {
   @IsString()
   @IsNotEmpty()
-  sport!: string;
+  sportId!: string;
 
   @Type(() => Number)
   @IsInt()

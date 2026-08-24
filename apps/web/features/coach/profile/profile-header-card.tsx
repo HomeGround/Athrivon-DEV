@@ -1,9 +1,15 @@
 "use client";
 
-import { Briefcase, MapPin, Pencil, Star } from "lucide-react";
-import { useState, type FormEvent } from "react";
-import { useSaveAction } from "@/hooks/use-save-action";
-import { updateProfileHeader } from "@/lib/api/coach-profile";
+import { Briefcase, ImageIcon, MapPin, Pencil, Star, Trash2 } from "lucide-react";
+import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
+import { useDeleteAction, useSaveAction } from "@/hooks/use-save-action";
+import {
+  deleteAvatar,
+  deleteCoverImage,
+  updateProfileHeader,
+  uploadAvatar,
+  uploadCoverImage,
+} from "@/lib/api/coach-profile";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,9 +23,9 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { demoRatingSummary, demoStudentsCoachedCount } from "@/mocks/testimonials";
-import { getInitials } from "@/lib/utils";
+import { cn, getInitials } from "@/lib/utils";
 import { ContactInfoDialog } from "./contact-info-dialog";
-import type { CoachProfile } from "@/lib/api/types";
+import type { City, CoachProfile } from "@/lib/api/types";
 
 function currentExperience(profile: CoachProfile) {
   const ongoing = profile.experiences.filter((experience) => !experience.endDate);
@@ -34,11 +40,14 @@ export function ProfileHeaderCard({
   fullName,
   email,
   mobile,
+  cityOptions,
 }: {
   profile: CoachProfile;
   fullName: string;
   email: string;
   mobile: string | null;
+  /** The platform's active city catalog, for the contact-info dialog's city picker. */
+  cityOptions: City[];
 }) {
   const [open, setOpen] = useState(false);
   const currentJob = currentExperience(profile);
@@ -87,17 +96,18 @@ export function ProfileHeaderCard({
             )}
 
             <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 pt-1 text-sm text-muted-foreground">
-              {profile.location && (
+              {profile.city && (
                 <span className="flex items-center gap-1">
                   <MapPin className="size-3.5" />
-                  {profile.location}
+                  {profile.city.name}
                 </span>
               )}
-              {profile.location && <span aria-hidden>·</span>}
+              {profile.city && <span aria-hidden>·</span>}
               <ContactInfoDialog
                 email={email}
                 mobile={mobile}
-                location={profile.location}
+                cityId={profile.cityId}
+                cityOptions={cityOptions}
                 primaryAddress={{
                   street: profile.primaryAddressStreet,
                   locality: profile.primaryAddressLocality,
@@ -162,6 +172,102 @@ export function ProfileHeaderCard({
   );
 }
 
+const IMAGE_ACCEPT = "image/jpeg,image/png,image/webp";
+const IMAGE_MAX_BYTES = 10 * 1024 * 1024;
+
+function validateImageFile(file: File): string | null {
+  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+    return "Only JPEG, PNG, or WEBP images are allowed";
+  }
+  if (file.size > IMAGE_MAX_BYTES) {
+    return "Image must be 10MB or smaller";
+  }
+  return null;
+}
+
+function ImageUploadField({
+  id,
+  label,
+  currentUrl,
+  previewClassName,
+  onFileSelected,
+  onRemove,
+  removing,
+}: {
+  id: string;
+  label: string;
+  currentUrl: string | null;
+  previewClassName: string;
+  onFileSelected: (file: File | null) => void;
+  onRemove?: () => void;
+  removing?: boolean;
+}) {
+  const [preview, setPreview] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  // Revoke the object URL when it's replaced or the dialog unmounts, so we
+  // don't leak blob references for images the user picked but never saved.
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
+
+  function handleChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0] ?? null;
+
+    if (!file) {
+      setPreview(null);
+      setError(null);
+      onFileSelected(null);
+      return;
+    }
+
+    const validationError = validateImageFile(file);
+    if (validationError) {
+      setError(validationError);
+      onFileSelected(null);
+      event.target.value = "";
+      return;
+    }
+
+    setError(null);
+    setPreview(URL.createObjectURL(file));
+    onFileSelected(file);
+  }
+
+  const displayUrl = preview ?? currentUrl;
+
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between">
+        <Label htmlFor={id}>{label}</Label>
+        {currentUrl && onRemove && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-6 gap-1 px-2 text-xs text-destructive hover:text-destructive"
+            disabled={removing}
+            onClick={onRemove}
+          >
+            <Trash2 className="size-3.5" />
+            {removing ? "Removing…" : "Remove"}
+          </Button>
+        )}
+      </div>
+
+      {displayUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={displayUrl} alt="" className={previewClassName} />
+      ) : (
+        <div className={cn(previewClassName, "flex items-center justify-center bg-muted text-muted-foreground")}>
+          <ImageIcon className="size-6" />
+        </div>
+      )}
+
+      <Input id={id} type="file" accept={IMAGE_ACCEPT} onChange={handleChange} />
+      {error && <p className="text-xs font-medium text-destructive">{error}</p>}
+    </div>
+  );
+}
+
 function EditHeaderDialog({
   profile,
   open,
@@ -173,19 +279,20 @@ function EditHeaderDialog({
   onOpenChange: (open: boolean) => void;
   children: React.ReactNode;
 }) {
-  const [avatarUrl, setAvatarUrl] = useState(profile.avatarUrl ?? "");
-  const [coverImageUrl, setCoverImageUrl] = useState(profile.coverImageUrl ?? "");
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [coverFile, setCoverFile] = useState<File | null>(null);
   const [headline, setHeadline] = useState(profile.headline ?? "");
   const { saving, error, save } = useSaveAction(() => onOpenChange(false));
+  const { deletingId, remove } = useDeleteAction("Remove this image?");
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     void save(() =>
-      updateProfileHeader({
-        avatarUrl: avatarUrl || null,
-        coverImageUrl: coverImageUrl || null,
-        headline: headline || null,
-      })
+      Promise.all([
+        avatarFile ? uploadAvatar(avatarFile) : null,
+        coverFile ? uploadCoverImage(coverFile) : null,
+        updateProfileHeader({ headline: headline || null }),
+      ])
     );
   }
 
@@ -198,25 +305,25 @@ function EditHeaderDialog({
         </DialogHeader>
 
         <form className="space-y-4" onSubmit={handleSubmit}>
-          <div className="space-y-2">
-            <Label htmlFor="avatarUrl">Avatar image URL</Label>
-            <Input
-              id="avatarUrl"
-              placeholder="https://…"
-              value={avatarUrl}
-              onChange={(event) => setAvatarUrl(event.target.value)}
-            />
-          </div>
+          <ImageUploadField
+            id="avatar"
+            label="Avatar"
+            currentUrl={profile.avatarUrl}
+            previewClassName="size-20 rounded-full object-cover"
+            onFileSelected={setAvatarFile}
+            onRemove={() => remove("avatar", deleteAvatar)}
+            removing={deletingId === "avatar"}
+          />
 
-          <div className="space-y-2">
-            <Label htmlFor="coverImageUrl">Cover image URL</Label>
-            <Input
-              id="coverImageUrl"
-              placeholder="https://…"
-              value={coverImageUrl}
-              onChange={(event) => setCoverImageUrl(event.target.value)}
-            />
-          </div>
+          <ImageUploadField
+            id="cover"
+            label="Cover image"
+            currentUrl={profile.coverImageUrl}
+            previewClassName="h-24 w-full rounded-lg object-cover"
+            onFileSelected={setCoverFile}
+            onRemove={() => remove("cover", deleteCoverImage)}
+            removing={deletingId === "cover"}
+          />
 
           <div className="space-y-2">
             <Label htmlFor="headline">Headline</Label>

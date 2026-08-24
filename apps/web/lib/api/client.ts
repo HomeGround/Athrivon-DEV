@@ -35,3 +35,26 @@ export async function apiFetch<T = void>(path: string, init?: RequestInit): Prom
   const text = await response.text();
   return (text ? JSON.parse(text) : undefined) as T;
 }
+
+/**
+ * Client-side file upload against the NestJS API. Deliberately omits
+ * Content-Type — the browser sets the multipart boundary itself when given
+ * a FormData body, and setting it manually breaks the boundary.
+ */
+export async function apiUpload<T = void>(path: string, formData: FormData): Promise<T> {
+  const token = await getAccessToken();
+
+  const response = await fetch(`${API_URL}${path}`, {
+    method: "POST",
+    body: formData,
+    headers: { Authorization: `Bearer ${token}` },
+  });
+
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new Error(body?.message ?? `Request failed (${response.status})`);
+  }
+
+  const text = await response.text();
+  return (text ? JSON.parse(text) : undefined) as T;
+}

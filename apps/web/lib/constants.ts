@@ -1,6 +1,8 @@
-// Platform-wide option catalogs, shared across roles and features (signup,
-// header filters, coach directory, profile editing). When these move to the
-// database, this file becomes the single place to swap for an API call.
+// Static option catalogs for surfaces still backed by demo data — the
+// header's (non-functional) filter chips and the public coach directory's
+// mock listings. Coach profile editing now sources sports/cities from the
+// real API (see lib/api/catalog.ts) since those are DB-backed; this file
+// stays only until the directory/search side gets a real backend too.
 
 export const sportOptions = [
   "Roller Skating",

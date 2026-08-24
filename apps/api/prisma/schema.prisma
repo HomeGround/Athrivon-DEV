@@ -14,6 +14,37 @@ enum Role {
   VENUE           @map("venue")
 }
 
+// Platform-wide catalogs — the single source of truth for sport/city values,
+// shared across every role (not just coaches) once athlete/venue search and
+// filtering exist. Adding, renaming, or retiring a value is a data change
+// (isActive/sortOrder), not a schema migration.
+model Sport {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  slug      String   @unique
+  isActive  Boolean  @default(true) @map("is_active")
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  coachSports CoachSport[]
+
+  @@map("sports")
+}
+
+model City {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  isActive  Boolean  @default(true) @map("is_active")
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  coachProfiles CoachProfile[]
+
+  @@map("cities")
+}
+
 model User {
   id         String   @id @default(cuid())
   supabaseId String   @unique @map("supabase_id")
@@ -34,10 +65,13 @@ model CoachProfile {
   userId          String   @unique @map("user_id")
   user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  avatarUrl       String?  @map("avatar_url")
-  coverImageUrl   String?  @map("cover_image_url")
+  avatarPath      String?  @map("avatar_path")
+  coverImagePath  String?  @map("cover_image_path")
+  resumePath      String?  @map("resume_path")
+  resumeFileName  String?  @map("resume_file_name")
   headline        String?
-  location        String?
+  cityId          String?  @map("city_id")
+  city            City?    @relation(fields: [cityId], references: [id])
   bio             String?
   skills          String[] @default([])
 
@@ -71,7 +105,8 @@ model CoachSport {
   id              String       @id @default(cuid())
   coachProfileId  String       @map("coach_profile_id")
   coachProfile    CoachProfile @relation(fields: [coachProfileId], references: [id], onDelete: Cascade)
-  sport           String
+  sportId         String       @map("sport_id")
+  sport           Sport        @relation(fields: [sportId], references: [id])
   experienceYears Int          @map("experience_years")
   pricePerSession Int          @map("price_per_session")
   isPrimary       Boolean      @default(false) @map("is_primary")
@@ -79,7 +114,7 @@ model CoachSport {
   createdAt       DateTime     @default(now()) @map("created_at")
   updatedAt       DateTime     @updatedAt @map("updated_at")
 
-  @@unique([coachProfileId, sport])
+  @@unique([coachProfileId, sportId])
   @@map("coach_sports")
 }
 
@@ -138,7 +173,7 @@ model CoachMediaItem {
   id             String         @id @default(cuid())
   coachProfileId String         @map("coach_profile_id")
   coachProfile   CoachProfile   @relation(fields: [coachProfileId], references: [id], onDelete: Cascade)
-  url            String
+  path           String
   type           CoachMediaType @default(IMAGE)
   caption        String?
   sortOrder      Int            @default(0) @map("sort_order")

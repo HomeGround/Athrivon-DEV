@@ -3,22 +3,29 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
+import { CatalogService } from "../catalog/catalog.service";
 import { optionalString } from "../common/optional-string";
 import { PrismaService } from "../prisma/prisma.service";
+import { StorageService } from "../storage/storage.service";
 import type { UserWithCoachProfile } from "../users/users.service";
 import type {
   AchievementDto,
   CertificationDto,
   CoachSportDto,
   ExperienceDto,
-  MediaItemDto,
   ProfileHeaderDto,
   UpdateAddressesDto,
+  UpdateMediaCaptionDto,
+  UploadMediaDto,
 } from "./dto/coach-profile.dto";
 
 @Injectable()
 export class CoachProfileService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly catalog: CatalogService,
+    private readonly storage: StorageService,
+  ) {}
 
   private assertCoach(user: UserWithCoachProfile) {
     if (user.role !== "COACH")
@@ -42,23 +49,118 @@ export class CoachProfileService {
   async updateHeader(user: UserWithCoachProfile, input: ProfileHeaderDto) {
     const profileId = this.requireCoachProfileId(user);
 
+    if (input.cityId) {
+      await this.catalog.requireActiveCity(input.cityId);
+    }
+
     return this.prisma.coachProfile.update({
       where: { id: profileId },
       data: {
-        ...(input.location !== undefined && {
-          location: optionalString(input.location),
+        ...(input.cityId !== undefined && {
+          cityId: input.cityId || null,
         }),
         ...(input.headline !== undefined && {
           headline: optionalString(input.headline),
         }),
-        ...(input.avatarUrl !== undefined && {
-          avatarUrl: optionalString(input.avatarUrl),
-        }),
-        ...(input.coverImageUrl !== undefined && {
-          coverImageUrl: optionalString(input.coverImageUrl),
-        }),
       },
     });
+  }
+
+  /** Shared by uploadAvatar/uploadCoverImage — uploads the file, deletes the object it replaces, and writes the new path. */
+  private async replaceProfileImage(
+    user: UserWithCoachProfile,
+    folder: "avatar" | "cover",
+    file: Express.Multer.File,
+  ) {
+    const profileId = this.requireCoachProfileId(user);
+    const previousPath =
+      folder === "avatar"
+        ? (user.coachProfile?.avatarPath ?? null)
+        : (user.coachProfile?.coverImagePath ?? null);
+
+    const path = await this.storage.uploadFile(file.buffer, {
+      coachProfileId: profileId,
+      folder,
+      mimetype: file.mimetype,
+    });
+
+    const updated = await this.prisma.coachProfile.update({
+      where: { id: profileId },
+      data:
+        folder === "avatar" ? { avatarPath: path } : { coverImagePath: path },
+    });
+
+    await this.storage.deleteFile(previousPath);
+    return updated;
+  }
+
+  uploadAvatar(user: UserWithCoachProfile, file: Express.Multer.File) {
+    return this.replaceProfileImage(user, "avatar", file);
+  }
+
+  uploadCoverImage(user: UserWithCoachProfile, file: Express.Multer.File) {
+    return this.replaceProfileImage(user, "cover", file);
+  }
+
+  /** Shared by removeAvatar/removeCoverImage — clears the DB path and deletes the GCS object. */
+  private async removeProfileImage(
+    user: UserWithCoachProfile,
+    folder: "avatar" | "cover",
+  ) {
+    const profileId = this.requireCoachProfileId(user);
+    const previousPath =
+      folder === "avatar"
+        ? (user.coachProfile?.avatarPath ?? null)
+        : (user.coachProfile?.coverImagePath ?? null);
+
+    const updated = await this.prisma.coachProfile.update({
+      where: { id: profileId },
+      data: folder === "avatar" ? { avatarPath: null } : { coverImagePath: null },
+    });
+
+    await this.storage.deleteFile(previousPath);
+    return updated;
+  }
+
+  removeAvatar(user: UserWithCoachProfile) {
+    return this.removeProfileImage(user, "avatar");
+  }
+
+  removeCoverImage(user: UserWithCoachProfile) {
+    return this.removeProfileImage(user, "cover");
+  }
+
+  /** Uploads/replaces the coach's resume, keeping the original filename for display. */
+  async uploadResume(user: UserWithCoachProfile, file: Express.Multer.File) {
+    const profileId = this.requireCoachProfileId(user);
+    const previousPath = user.coachProfile?.resumePath ?? null;
+
+    const path = await this.storage.uploadFile(file.buffer, {
+      coachProfileId: profileId,
+      folder: "resume",
+      mimetype: file.mimetype,
+    });
+
+    const updated = await this.prisma.coachProfile.update({
+      where: { id: profileId },
+      data: { resumePath: path, resumeFileName: file.originalname },
+    });
+
+    await this.storage.deleteFile(previousPath);
+    return updated;
+  }
+
+  async removeResume(user: UserWithCoachProfile) {
+    const profileId = this.requireCoachProfileId(user);
+    const previousPath = user.coachProfile?.resumePath ?? null;
+
+    const updated = await this.prisma.coachProfile.update({
+      where: { id: profileId },
+      data: { resumePath: null, resumeFileName: null },
+    });
+
+    await this.storage.deleteFile(previousPath);
+    return updated;
   }
 
   // ---------------------------------------------------------------------
@@ -72,6 +174,8 @@ export class CoachProfileService {
 
   async addSport(user: UserWithCoachProfile, input: CoachSportDto) {
     const profileId = this.requireCoachProfileId(user);
+    await this.catalog.requireActiveSport(input.sportId);
+
     const existingCount = await this.prisma.coachSport.count({
       where: { coachProfileId: profileId },
     });
@@ -88,12 +192,13 @@ export class CoachProfileService {
       return tx.coachSport.create({
         data: {
           coachProfileId: profileId,
-          sport: input.sport,
+          sportId: input.sportId,
           experienceYears: input.experienceYears,
           pricePerSession: input.pricePerSession,
           isPrimary: makePrimary,
           sortOrder: existingCount,
         },
+        include: { sport: true },
       });
     });
   }
@@ -109,6 +214,8 @@ export class CoachProfileService {
     });
     if (!existing) throw new NotFoundException("Sport not found");
 
+    await this.catalog.requireActiveSport(input.sportId);
+
     const makePrimary = Boolean(input.isPrimary) && !existing.isPrimary;
 
     return this.prisma.$transaction(async (tx) => {
@@ -122,11 +229,12 @@ export class CoachProfileService {
       return tx.coachSport.update({
         where: { id },
         data: {
-          sport: input.sport,
+          sportId: input.sportId,
           experienceYears: input.experienceYears,
           pricePerSession: input.pricePerSession,
           ...(makePrimary ? { isPrimary: true } : {}),
         },
+        include: { sport: true },
       });
     });
   }
@@ -361,16 +469,26 @@ export class CoachProfileService {
   // Media gallery
   // ---------------------------------------------------------------------
 
-  async addMediaItem(user: UserWithCoachProfile, input: MediaItemDto) {
+  async uploadMediaItem(
+    user: UserWithCoachProfile,
+    input: UploadMediaDto,
+    file: Express.Multer.File,
+  ) {
     const profileId = this.requireCoachProfileId(user);
     const sortOrder = await this.prisma.coachMediaItem.count({
       where: { coachProfileId: profileId },
     });
 
+    const path = await this.storage.uploadFile(file.buffer, {
+      coachProfileId: profileId,
+      folder: "media",
+      mimetype: file.mimetype,
+    });
+
     return this.prisma.coachMediaItem.create({
       data: {
         coachProfileId: profileId,
-        url: input.url,
+        path,
         type: input.type,
         caption: optionalString(input.caption),
         sortOrder,
@@ -378,10 +496,31 @@ export class CoachProfileService {
     });
   }
 
-  async deleteMediaItem(user: UserWithCoachProfile, id: string) {
+  async updateMediaCaption(
+    user: UserWithCoachProfile,
+    id: string,
+    input: UpdateMediaCaptionDto,
+  ) {
     const profileId = this.requireCoachProfileId(user);
-    await this.prisma.coachMediaItem.deleteMany({
+    const existing = await this.prisma.coachMediaItem.findFirst({
       where: { id, coachProfileId: profileId },
     });
+    if (!existing) throw new NotFoundException("Media item not found");
+
+    return this.prisma.coachMediaItem.update({
+      where: { id },
+      data: { caption: optionalString(input.caption) },
+    });
+  }
+
+  async deleteMediaItem(user: UserWithCoachProfile, id: string) {
+    const profileId = this.requireCoachProfileId(user);
+    const existing = await this.prisma.coachMediaItem.findFirst({
+      where: { id, coachProfileId: profileId },
+    });
+    if (!existing) return;
+
+    await this.prisma.coachMediaItem.delete({ where: { id } });
+    await this.storage.deleteFile(existing.path);
   }
 }

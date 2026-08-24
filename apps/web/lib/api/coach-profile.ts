@@ -1,6 +1,6 @@
 "use client";
 
-import { apiFetch } from "./client";
+import { apiFetch, apiUpload } from "./client";
 import type {
   CoachAchievement,
   CoachCertification,
@@ -12,14 +12,12 @@ import type {
 } from "./types";
 
 export interface ProfileHeaderInput {
-  avatarUrl?: string | null;
-  coverImageUrl?: string | null;
   headline?: string | null;
-  location?: string | null;
+  cityId?: string | null;
 }
 
 export interface SportInput {
-  sport: string;
+  sportId: string;
   experienceYears: number;
   pricePerSession: number;
   isPrimary?: boolean;
@@ -47,14 +45,38 @@ export interface AchievementInput {
   description?: string | null;
 }
 
-export interface MediaItemInput {
-  url: string;
-  type: CoachMediaType;
-  caption?: string | null;
-}
-
 export function updateProfileHeader(input: ProfileHeaderInput) {
   return apiFetch<CoachProfile>("/api/coach-profile/header", { method: "PATCH", body: JSON.stringify(input) });
+}
+
+export function uploadAvatar(file: File) {
+  const formData = new FormData();
+  formData.append("file", file);
+  return apiUpload<CoachProfile>("/api/coach-profile/header/avatar", formData);
+}
+
+export function uploadCoverImage(file: File) {
+  const formData = new FormData();
+  formData.append("file", file);
+  return apiUpload<CoachProfile>("/api/coach-profile/header/cover", formData);
+}
+
+export function deleteAvatar() {
+  return apiFetch<CoachProfile>("/api/coach-profile/header/avatar", { method: "DELETE" });
+}
+
+export function deleteCoverImage() {
+  return apiFetch<CoachProfile>("/api/coach-profile/header/cover", { method: "DELETE" });
+}
+
+export function uploadResume(file: File) {
+  const formData = new FormData();
+  formData.append("file", file);
+  return apiUpload<CoachProfile>("/api/coach-profile/resume", formData);
+}
+
+export function deleteResume() {
+  return apiFetch<CoachProfile>("/api/coach-profile/resume", { method: "DELETE" });
 }
 
 export function addSport(input: SportInput) {
@@ -165,8 +187,19 @@ export function deleteAchievement(id: string) {
   return apiFetch<void>(`/api/coach-profile/achievements/${id}`, { method: "DELETE" });
 }
 
-export function addMediaItem(input: MediaItemInput) {
-  return apiFetch<CoachMediaItem>("/api/coach-profile/media", { method: "POST", body: JSON.stringify(input) });
+export function uploadMediaItem(file: File, type: CoachMediaType, caption?: string | null) {
+  const formData = new FormData();
+  formData.append("file", file);
+  formData.append("type", type);
+  if (caption) formData.append("caption", caption);
+  return apiUpload<CoachMediaItem>("/api/coach-profile/media/upload", formData);
+}
+
+export function updateMediaCaption(id: string, caption: string | null) {
+  return apiFetch<CoachMediaItem>(`/api/coach-profile/media/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify({ caption }),
+  });
 }
 
 export function deleteMediaItem(id: string) {

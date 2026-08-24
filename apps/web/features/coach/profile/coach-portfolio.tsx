@@ -7,10 +7,11 @@ import { CertificationsSection } from "./certifications-section";
 import { ExperienceSection } from "./experience-section";
 import { MediaGallerySection } from "./media-gallery-section";
 import { ProfileHeaderCard } from "./profile-header-card";
+import { ResumeSection } from "./resume-section";
 import { SkillsSection } from "./skills-section";
 import { SportsSection } from "./sports-section";
 import { TestimonialsSection } from "./testimonials-section";
-import type { CoachProfile } from "@/lib/api/types";
+import type { City, CoachProfile, Sport } from "@/lib/api/types";
 import { VenuesNearYou } from "./venues-near-you";
 
 // CSS alone can't reliably match the sidebar's height to the main column:
@@ -24,11 +25,17 @@ export function CoachPortfolio({
   fullName,
   email,
   mobile,
+  sportOptions,
+  cityOptions,
 }: {
   profile: CoachProfile;
   fullName: string;
   email: string;
   mobile: string | null;
+  /** The platform's active sport catalog, for the sports section's add/edit form. */
+  sportOptions: Sport[];
+  /** The platform's active city catalog, for the contact-info dialog's city picker. */
+  cityOptions: City[];
 }) {
   const mainRef = useRef<HTMLDivElement>(null);
   const [sidebarHeight, setSidebarHeight] = useState<number | null>(null);
@@ -57,9 +64,16 @@ export function CoachPortfolio({
   return (
     <div className="mx-auto grid w-full max-w-6xl grid-cols-1 gap-6 px-4 pb-16 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start xl:max-w-[1320px]">
       <div ref={mainRef} className="min-w-0 space-y-6">
-        <ProfileHeaderCard profile={profile} fullName={fullName} email={email} mobile={mobile} />
+        <ProfileHeaderCard
+          profile={profile}
+          fullName={fullName}
+          email={email}
+          mobile={mobile}
+          cityOptions={cityOptions}
+        />
         <AboutSection bio={profile.bio} />
-        <SportsSection sports={profile.sports} />
+        <ResumeSection resumeUrl={profile.resumeUrl} resumeFileName={profile.resumeFileName} />
+        <SportsSection sports={profile.sports} sportOptions={sportOptions} />
         <ExperienceSection experiences={profile.experiences} />
         <CertificationsSection certifications={profile.certifications} />
         <SkillsSection skills={profile.skills} />

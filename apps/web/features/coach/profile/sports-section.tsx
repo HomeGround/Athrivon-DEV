@@ -22,15 +22,19 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { sportOptions } from "@/lib/constants";
 import { SectionCard } from "./section-card";
-import type { CoachProfile } from "@/lib/api/types";
+import type { CoachSport, Sport } from "@/lib/api/types";
 
-type Sport = CoachProfile["sports"][number];
-
-export function SportsSection({ sports }: { sports: Sport[] }) {
+export function SportsSection({
+  sports,
+  sportOptions,
+}: {
+  sports: CoachSport[];
+  /** The platform's active sport catalog, for the add/edit form's picker. */
+  sportOptions: Sport[];
+}) {
   const [open, setOpen] = useState(false);
-  const [editing, setEditing] = useState<Sport | null>(null);
+  const [editing, setEditing] = useState<CoachSport | null>(null);
   const [formKey, setFormKey] = useState(0);
   const { deletingId, remove } = useDeleteAction("Remove this sport?");
 
@@ -67,7 +71,7 @@ export function SportsSection({ sports }: { sports: Sport[] }) {
               <div className="flex-1 space-y-0.5">
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                    {sport.sport}
+                    {sport.sport.name}
                     {sport.isPrimary && (
                       <Badge variant="secondary" className="text-xs">
                         Primary
@@ -108,7 +112,13 @@ export function SportsSection({ sports }: { sports: Sport[] }) {
         </ul>
       )}
 
-      <SportFormDialog key={formKey} open={open} onOpenChange={setOpen} editing={editing} />
+      <SportFormDialog
+        key={formKey}
+        open={open}
+        onOpenChange={setOpen}
+        editing={editing}
+        sportOptions={sportOptions}
+      />
     </SectionCard>
   );
 }
@@ -117,12 +127,14 @@ function SportFormDialog({
   open,
   onOpenChange,
   editing,
+  sportOptions,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  editing: Sport | null;
+  editing: CoachSport | null;
+  sportOptions: Sport[];
 }) {
-  const [sport, setSport] = useState(editing?.sport ?? "");
+  const [sportId, setSportId] = useState(editing?.sportId ?? "");
   const [experienceYears, setExperienceYears] = useState(
     editing ? String(editing.experienceYears) : ""
   );
@@ -136,7 +148,7 @@ function SportFormDialog({
     event.preventDefault();
 
     const input: SportInput = {
-      sport,
+      sportId,
       experienceYears: Number(experienceYears),
       pricePerSession: Number(pricePerSession),
       isPrimary,
@@ -154,14 +166,14 @@ function SportFormDialog({
         <form className="space-y-4" onSubmit={handleSubmit}>
           <div className="space-y-2">
             <Label>Sport</Label>
-            <Select value={sport} onValueChange={(value) => setSport(value ?? "")}>
+            <Select value={sportId} onValueChange={(value) => setSportId(value ?? "")}>
               <SelectTrigger className="h-11 w-full justify-between">
                 <SelectValue placeholder="Select a sport" />
               </SelectTrigger>
               <SelectContent>
                 {sportOptions.map((option) => (
-                  <SelectItem key={option} value={option}>
-                    {option}
+                  <SelectItem key={option.id} value={option.id}>
+                    {option.name}
                   </SelectItem>
                 ))}
               </SelectContent>
