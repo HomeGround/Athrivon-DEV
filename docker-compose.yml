@@ -45,7 +45,8 @@ services:
       - PORT=3001
     restart: unless-stopped
     depends_on:
-      - postgres
+      postgres:
+        condition: service_healthy
     networks:
       - athrivon-network
 
@@ -61,6 +62,14 @@ services:
       - "5432:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      # api's migrate-deploy step (see apps/api/Dockerfile) needs Postgres
+      # actually accepting connections, not just the container started —
+      # that's what api's `condition: service_healthy` above waits on.
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-athrivon} -d ${POSTGRES_DB:-athrivon}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
     networks:
       - athrivon-network
 

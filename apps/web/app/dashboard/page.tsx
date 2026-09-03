@@ -33,7 +33,7 @@ export default async function DashboardPage() {
   // above only ever excludes non-coach roles in practice.
   const coachProfile = user.coachProfile;
   const primarySport = coachProfile.sports.find((sport) => sport.isPrimary);
-  const isIncomplete = !primarySport || !coachProfile.city;
+  const isIncomplete = !primarySport || !coachProfile.primaryAddressCity;
 
   return (
     <div className="flex min-h-screen w-full flex-col items-center justify-center gap-6 bg-background px-4 text-center">
@@ -49,7 +49,7 @@ export default async function DashboardPage() {
         {primarySport && (
           <p className="max-w-sm text-sm text-muted-foreground">
             {primarySport.sport.name} coach
-            {coachProfile.city ? ` in ${coachProfile.city.name}` : ""} · ₹
+            {coachProfile.primaryAddressCity ? ` in ${coachProfile.primaryAddressCity}` : ""} · ₹
             {primarySport.pricePerSession}/session
           </p>
         )}

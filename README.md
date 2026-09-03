@@ -240,7 +240,7 @@ npm run docker
 
 Open [http://localhost:4000](http://localhost:4000). Stop everything with `npm run docker:down`. pgAdmin (a Postgres GUI) is available at [http://localhost:5050](http://localhost:5050), login with the `PGADMIN_DEFAULT_EMAIL` / `PGADMIN_DEFAULT_PASSWORD` from your root `.env`.
 
-Note: running migrations against the Dockerized Postgres still uses the same `npm run prisma:migrate` command — just make sure `apps/api/.env`'s `DATABASE_URL` points at `localhost:5432` (the container's host-published port), not the internal `postgres:5432` hostname the containers use to reach each other.
+No separate migration step is needed here — the `api` container waits for Postgres's healthcheck to pass, then runs `prisma migrate deploy` against it before starting the server, so a fresh `postgres-data` volume gets its schema automatically on first `docker compose up --build`.
 
 ---
 

@@ -379,7 +379,7 @@ export class CoachProfileService {
       data: {
         coachProfileId: profileId,
         title: input.title,
-        issuer: input.issuer,
+        issuer: optionalString(input.issuer),
         issueYear: input.issueYear ?? null,
         credentialUrl: optionalString(input.credentialUrl),
         sortOrder,
@@ -402,7 +402,7 @@ export class CoachProfileService {
       where: { id },
       data: {
         title: input.title,
-        issuer: input.issuer,
+        issuer: optionalString(input.issuer),
         issueYear: input.issueYear ?? null,
         credentialUrl: optionalString(input.credentialUrl),
       },

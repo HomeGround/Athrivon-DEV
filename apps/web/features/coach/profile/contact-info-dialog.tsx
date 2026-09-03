@@ -3,7 +3,7 @@
 import { Mail } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { useSaveAction } from "@/hooks/use-save-action";
-import { updateAddresses, updateProfileHeader, type AddressFields } from "@/lib/api/coach-profile";
+import { updateAddresses, type AddressFields } from "@/lib/api/coach-profile";
 import { updateMobile } from "@/lib/api/users";
 import { Button } from "@/components/ui/button";
 import {
@@ -16,14 +16,6 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import type { City } from "@/lib/api/types";
 
 function AddressFieldset({
   idPrefix,
@@ -101,22 +93,16 @@ function AddressFieldset({
 export function ContactInfoDialog({
   email,
   mobile,
-  cityId,
-  cityOptions,
   primaryAddress,
   temporaryAddress,
 }: {
   email: string;
   mobile: string | null;
-  cityId: string | null;
-  /** The platform's active city catalog, for the city picker. */
-  cityOptions: City[];
   primaryAddress: AddressFields;
   temporaryAddress: AddressFields;
 }) {
   const [open, setOpen] = useState(false);
   const [mobileValue, setMobileValue] = useState(mobile ?? "");
-  const [cityIdValue, setCityIdValue] = useState(cityId ?? "");
   const [primary, setPrimary] = useState<AddressFields>(primaryAddress);
   const [temporary, setTemporary] = useState<AddressFields>(temporaryAddress);
   const { saving, error, save } = useSaveAction(() => setOpen(false));
@@ -126,7 +112,6 @@ export function ContactInfoDialog({
     void save(() =>
       Promise.all([
         updateMobile(mobileValue || null),
-        updateProfileHeader({ cityId: cityIdValue || null }),
         updateAddresses({
           primaryAddressStreet: primary.street || null,
           primaryAddressLocality: primary.locality || null,
@@ -153,7 +138,6 @@ export function ContactInfoDialog({
         setOpen(next);
         if (next) {
           setMobileValue(mobile ?? "");
-          setCityIdValue(cityId ?? "");
           setPrimary(primaryAddress);
           setTemporary(temporaryAddress);
         }
@@ -189,22 +173,6 @@ export function ContactInfoDialog({
               value={mobileValue}
               onChange={(event) => setMobileValue(event.target.value)}
             />
-          </div>
-
-          <div className="space-y-2">
-            <Label>City</Label>
-            <Select value={cityIdValue} onValueChange={(value) => setCityIdValue(value ?? "")}>
-              <SelectTrigger className="h-11 w-full justify-between">
-                <SelectValue placeholder="Select a city" />
-              </SelectTrigger>
-              <SelectContent>
-                {cityOptions.map((city) => (
-                  <SelectItem key={city.id} value={city.id}>
-                    {city.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
           </div>
 
           <div className="space-y-2">

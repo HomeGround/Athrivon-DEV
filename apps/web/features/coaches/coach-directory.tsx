@@ -1,8 +1,9 @@
 "use client";
 
 import { motion } from "motion/react";
-import { Award, BadgeCheck, Building2, IndianRupee, MapPin, Search, Star, Trophy } from "lucide-react";
+import { ArrowLeft, Award, BadgeCheck, Building2, IndianRupee, MapPin, Search, Star, Trophy } from "lucide-react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { buttonVariants } from "@/components/ui/button";
@@ -34,8 +35,13 @@ const ALL_CITIES = "All Cities";
 const ALL_FACILITIES = "Any Facility";
 
 export function CoachDirectory() {
+  const searchParams = useSearchParams();
+  const sportParam = searchParams.get("sport");
+  const initialSport =
+    sportParam && (sportOptions as readonly string[]).includes(sportParam) ? sportParam : ALL_SPORTS;
+
   const [query, setQuery] = useState("");
-  const [sport, setSport] = useState<string>(ALL_SPORTS);
+  const [sport, setSport] = useState<string>(initialSport);
   const [city, setCity] = useState<string>(ALL_CITIES);
   const [facility, setFacility] = useState<string>(ALL_FACILITIES);
   const [sort, setSort] = useState<SortOption>("Recommended");
@@ -81,6 +87,14 @@ export function CoachDirectory() {
   return (
     <div className="mx-auto w-full max-w-6xl space-y-10 px-4 pb-20 pt-28 xl:max-w-[1320px]">
       <div className="animate-fade-in-up space-y-5">
+        <Link
+          href="/"
+          className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+        >
+          <ArrowLeft className="size-4" />
+          Back
+        </Link>
+
         <div className="space-y-2">
           <h1 className="font-heading text-4xl font-bold tracking-wide text-foreground sm:text-5xl">
             Elite Coaches

@@ -1,8 +1,19 @@
 import { Injectable } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import type { User as SupabaseUser } from "@supabase/supabase-js";
+import { CatalogService } from "../catalog/catalog.service";
 import { optionalString } from "../common/optional-string";
 import { PrismaService } from "../prisma/prisma.service";
+
+/** Coach-only signup fields, captured in Supabase's user_metadata alongside full_name/mobile/role. */
+interface CoachSignupMetadata {
+  bio?: string;
+  city?: string;
+  primary_sport_id?: string;
+  experience_years?: number;
+  price_per_session?: number;
+  certifications?: string[];
+}
 
 const userWithCoachProfile = Prisma.validator<Prisma.UserDefaultArgs>()({
   include: {
@@ -28,7 +39,10 @@ export type UserWithCoachProfile = Prisma.UserGetPayload<
 
 @Injectable()
 export class UsersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly catalog: CatalogService,
+  ) {}
 
   async updateMobile(
     user: UserWithCoachProfile,
@@ -61,7 +75,10 @@ export class UsersService {
     const user = existing ?? (await this.createUser(supabaseUser));
 
     if (user.role === "COACH" && !user.coachProfile) {
-      return this.createEmptyCoachProfile(user.id);
+      return this.createCoachProfile(
+        user.id,
+        supabaseUser.user_metadata as CoachSignupMetadata,
+      );
     }
 
     return user;
@@ -92,11 +109,63 @@ export class UsersService {
    * Coaches always have a CoachProfile row, even a completely empty one —
    * the portfolio page edits it in place from the first visit, so there's
    * no separate "create your profile" step that could leave it missing.
+   * When the coach signup form captured sport/experience/price/certifications
+   * (in `user_metadata`, since this may run long after the signup request
+   * itself — see the email-confirmation note on `getOrCreateUser`), those
+   * seed the profile here; each piece is independently best-effort so a
+   * missing or invalid field never blocks the profile row from being
+   * created at all — it just leaves that piece for the coach to fill in
+   * later via the portfolio page, same as before this existed.
    */
-  private async createEmptyCoachProfile(
+  private async createCoachProfile(
     userId: string,
+    metadata: CoachSignupMetadata,
   ): Promise<UserWithCoachProfile> {
-    await this.prisma.coachProfile.create({ data: { userId } });
+    const profile = await this.prisma.coachProfile.create({
+      data: {
+        userId,
+        bio: optionalString(metadata.bio),
+        primaryAddressCity: optionalString(metadata.city),
+      },
+    });
+
+    const experienceYears = Number(metadata.experience_years);
+    const pricePerSession = Number(metadata.price_per_session);
+    if (
+      metadata.primary_sport_id &&
+      Number.isInteger(experienceYears) &&
+      Number.isInteger(pricePerSession)
+    ) {
+      const sport = await this.catalog
+        .requireActiveSport(metadata.primary_sport_id)
+        .catch(() => null);
+
+      if (sport) {
+        await this.prisma.coachSport.create({
+          data: {
+            coachProfileId: profile.id,
+            sportId: sport.id,
+            experienceYears,
+            pricePerSession,
+            isPrimary: true,
+          },
+        });
+      }
+    }
+
+    const certifications = (metadata.certifications ?? [])
+      .filter((title): title is string => typeof title === "string" && title.trim().length > 0)
+      .map((title) => title.trim());
+    if (certifications.length > 0) {
+      await this.prisma.coachCertification.createMany({
+        data: certifications.map((title, index) => ({
+          coachProfileId: profile.id,
+          title,
+          sortOrder: index,
+        })),
+      });
+    }
+
     return this.prisma.user.findUniqueOrThrow({
       where: { id: userId },
       ...userWithCoachProfile,

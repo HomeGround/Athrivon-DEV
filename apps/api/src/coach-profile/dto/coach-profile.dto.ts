@@ -117,9 +117,9 @@ export class CertificationDto {
   @IsNotEmpty()
   title!: string;
 
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
-  issuer!: string;
+  issuer?: string | null;
 
   @IsOptional()
   @Type(() => Number)

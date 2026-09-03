@@ -9,6 +9,7 @@ import {
   type PanInfo,
   type MotionValue,
 } from "motion/react";
+import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 
@@ -70,6 +71,15 @@ const slides: Slide[] = [
   },
 ];
 
+// Shared by each Card's own transform and the tap hit-test below, so both
+// agree on how far a slide has drifted from the centered position.
+function computeOffset(index: number, total: number, p: number) {
+  let diff = (index - p) % total;
+  if (diff > total / 2) diff -= total;
+  if (diff < -total / 2) diff += total;
+  return diff;
+}
+
 interface CarouselConfig {
   distanceDivisor: number;
   velocityDivisor: number;
@@ -123,8 +133,11 @@ const getWindowWidthSnapshot = () => window.innerWidth;
 const getServerWindowWidthSnapshot = () => 0;
 
 const SportsCarousel = () => {
+  const router = useRouter();
   const scrollProgress = useMotionValue(0);
   const startProgress = React.useRef(0);
+  const cardRefs = React.useRef<(HTMLDivElement | null)[]>([]);
+  const pointerDownPoint = React.useRef<{ x: number; y: number } | null>(null);
   const windowWidth = React.useSyncExternalStore(
     subscribeToWindowResize,
     getWindowWidthSnapshot,
@@ -140,6 +153,43 @@ const SportsCarousel = () => {
 
   const handleDragStart = () => {
     startProgress.current = scrollProgress.get();
+  };
+
+  // The drag surface sits on top of every card (see below), so a plain
+  // onClick on a card never fires — and Framer's own drag gesture never
+  // engages onDragStart/onDragEnd at all for a near-zero-movement press, so
+  // it can't tell us "that was actually a tap" either. We track raw pointer
+  // down/up ourselves instead and hit-test which card was under the point.
+  const handlePointerDown = (event: React.PointerEvent) => {
+    pointerDownPoint.current = { x: event.clientX, y: event.clientY };
+  };
+
+  const handlePointerUp = (event: React.PointerEvent) => {
+    const start = pointerDownPoint.current;
+    pointerDownPoint.current = null;
+    if (!start || Math.hypot(event.clientX - start.x, event.clientY - start.y) >= 6) return;
+
+    const progress = scrollProgress.get();
+    const hit = cardRefs.current
+      .map((el, index) => ({ el, index }))
+      .filter(({ el }) => {
+        if (!el) return false;
+        const rect = el.getBoundingClientRect();
+        return (
+          event.clientX >= rect.left &&
+          event.clientX <= rect.right &&
+          event.clientY >= rect.top &&
+          event.clientY <= rect.bottom
+        );
+      })
+      .sort(
+        (a, b) =>
+          Math.abs(computeOffset(a.index, total, progress)) -
+          Math.abs(computeOffset(b.index, total, progress)),
+      )[0];
+
+    if (!hit) return;
+    router.push(`/coaches?sport=${encodeURIComponent(slides[hit.index].title)}`);
   };
 
   const handleDragEnd = (
@@ -178,6 +228,8 @@ const SportsCarousel = () => {
             scrollProgress.set(scrollProgress.get() + delta);
           }}
           onDragEnd={handleDragEnd}
+          onPointerDown={handlePointerDown}
+          onPointerUp={handlePointerUp}
           className="absolute inset-0 z-50 cursor-grab active:cursor-grabbing"
         />
 
@@ -189,6 +241,9 @@ const SportsCarousel = () => {
             total={total}
             progress={scrollProgress}
             config={config}
+            innerRef={(el) => {
+              cardRefs.current[i] = el;
+            }}
           />
         ))}
       </div>
@@ -202,15 +257,11 @@ interface CardProps {
   total: number;
   progress: MotionValue<number>;
   config: CarouselConfig;
+  innerRef: (el: HTMLDivElement | null) => void;
 }
 
-const Card = ({ slide, index, total, progress, config }: CardProps) => {
-  const offset = useTransform(progress, (p) => {
-    let diff = (index - p) % total;
-    if (diff > total / 2) diff -= total;
-    if (diff < -total / 2) diff += total;
-    return diff;
-  });
+const Card = ({ slide, index, total, progress, config, innerRef }: CardProps) => {
+  const offset = useTransform(progress, (p) => computeOffset(index, total, p));
 
   const x = useTransform(offset, (o) => o * config.xMultiplier);
   const rotate = useTransform(offset, (o) => {
@@ -238,6 +289,7 @@ const Card = ({ slide, index, total, progress, config }: CardProps) => {
 
   return (
     <motion.div
+      ref={innerRef}
       style={{
         x,
         rotate,

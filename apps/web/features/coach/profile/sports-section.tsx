@@ -166,7 +166,13 @@ function SportFormDialog({
         <form className="space-y-4" onSubmit={handleSubmit}>
           <div className="space-y-2">
             <Label>Sport</Label>
-            <Select value={sportId} onValueChange={(value) => setSportId(value ?? "")}>
+            <Select
+              value={sportId}
+              onValueChange={(value) => setSportId(value ?? "")}
+              // base-ui's Select.Value shows the raw sportId in the trigger
+              // unless `items` is given to look the label up from.
+              items={sportOptions.map((option) => ({ value: option.id, label: option.name }))}
+            >
               <SelectTrigger className="h-11 w-full justify-between">
                 <SelectValue placeholder="Select a sport" />
               </SelectTrigger>

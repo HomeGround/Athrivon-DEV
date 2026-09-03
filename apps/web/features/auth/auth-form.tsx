@@ -4,7 +4,10 @@ import { ArrowLeft, Eye, EyeOff } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState, type SubmitEvent } from "react";
+import { useEffect, useState, type SubmitEvent } from "react";
+import { fetchSports } from "@/lib/api/catalog";
+import type { Sport } from "@/lib/api/types";
+import { validateMobile, validatePassword } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -26,6 +29,7 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   nameFieldByRole,
   roleFields,
+  roleFromQueryParam,
   roleToDbRole,
   roles,
   type AuthMode,
@@ -38,20 +42,45 @@ const EASE = [0.16, 1, 0.3, 1] as const;
 
 type SignupStatus = "idle" | "loading" | "error" | "check-email";
 
+/** Coach-only fields beyond the shared ones (name/mobile/email/password) — validated here since they need more than what HTML `required`/`min`/`max` can express. */
+function validateCoachFields(formValues: Record<string, string>): string | null {
+  if (!formValues.primarySportId) return "Select your primary sport";
+
+  const certifications = (formValues.certifications ?? "")
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+  if (certifications.length === 0) {
+    return "Enter at least one certification";
+  }
+
+  return null;
+}
+
 export function AuthForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [mode, setMode] = useState<AuthMode>(
     searchParams.get("mode") === "login" ? "login" : "signup"
   );
-  const [role, setRole] = useState<Role>(roles[0]);
+  const [role, setRole] = useState<Role>(() => roleFromQueryParam(searchParams.get("role")));
   const [formValues, setFormValues] = useState<Record<string, string>>({});
   const [signupStatus, setSignupStatus] = useState<SignupStatus>("idle");
   const [signupError, setSignupError] = useState<string | null>(null);
   const [loginEmail, setLoginEmail] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
   const [loginStatus, setLoginStatus] = useState<"idle" | "loading" | "error">("idle");
+  const [sports, setSports] = useState<Sport[]>([]);
   const isSignup = mode === "signup";
+
+  // Only the Coach signup form needs the sport catalog (Primary Sport
+  // select) — fetched once, lazily, the first time that role is selected.
+  useEffect(() => {
+    if (role !== "Coach" || sports.length > 0) return;
+    fetchSports()
+      .then(setSports)
+      .catch(() => setSports([]));
+  }, [role, sports.length]);
 
   function switchMode(nextMode: AuthMode) {
     setMode(nextMode);
@@ -81,6 +110,31 @@ export function AuthForm() {
     const mobile = formValues.mobile ?? "";
     const fullName = formValues[nameFieldByRole[role]] ?? "";
 
+    const passwordError = validatePassword(password);
+    if (passwordError) {
+      setSignupStatus("error");
+      setSignupError(passwordError);
+      return;
+    }
+
+    if (mobile) {
+      const mobileError = validateMobile(mobile);
+      if (mobileError) {
+        setSignupStatus("error");
+        setSignupError(mobileError);
+        return;
+      }
+    }
+
+    if (role === "Coach") {
+      const coachError = validateCoachFields(formValues);
+      if (coachError) {
+        setSignupStatus("error");
+        setSignupError(coachError);
+        return;
+      }
+    }
+
     const supabase = createClient();
     const { data, error } = await supabase.auth.signUp({
       email,
@@ -90,6 +144,17 @@ export function AuthForm() {
           full_name: fullName,
           mobile,
           role: roleToDbRole[role],
+          ...(role === "Coach" && {
+            primary_sport_id: formValues.primarySportId,
+            experience_years: Number(formValues.experienceYears),
+            city: formValues.city,
+            price_per_session: Number(formValues.pricePerSession),
+            certifications: (formValues.certifications ?? "")
+              .split(",")
+              .map((item) => item.trim())
+              .filter(Boolean),
+            bio: formValues.bio || undefined,
+          }),
         },
       },
     });
@@ -128,7 +193,7 @@ export function AuthForm() {
   }
 
   return (
-    <div className="flex min-h-screen w-full items-center justify-center bg-background px-4 py-16">
+    <div className="flex h-screen w-full items-center justify-center overflow-hidden bg-background px-4 py-6">
       <div className="w-full max-w-md">
         <Link
           href="/"
@@ -139,7 +204,7 @@ export function AuthForm() {
         </Link>
 
         <motion.div layout transition={{ layout: { duration: 0.3, ease: EASE } }} className="overflow-hidden rounded-3xl">
-        <Card className="rounded-3xl p-8 md:p-10">
+        <Card className="max-h-[85vh] overflow-y-auto rounded-3xl p-8 md:p-10">
         <CardHeader className="px-0 text-center">
           <div className="mx-auto inline-flex rounded-full border border-border p-1">
             <button
@@ -201,7 +266,7 @@ export function AuthForm() {
                 <div className="mb-6 space-y-2 text-left">
                   <Label>I&apos;m joining as</Label>
                   <Select value={role} onValueChange={(value) => handleRoleChange(value as Role)}>
-                    <SelectTrigger className="h-11 w-full justify-between">
+                    <SelectTrigger className="h-11! w-full justify-between">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -225,14 +290,29 @@ export function AuthForm() {
                   onSubmit={isSignup ? handleSignupSubmit : handleLoginSubmit}
                 >
                   {isSignup ? (
-                    roleFields[role].map((field) => (
-                      <AuthField
-                        key={field.name}
-                        field={field}
-                        value={formValues[field.name] ?? ""}
-                        onChange={(value) => handleFieldChange(field.name, value)}
-                      />
-                    ))
+                    roleFields[role].map((row, index) =>
+                      Array.isArray(row) ? (
+                        <div key={index} className="grid grid-cols-2 gap-4">
+                          {row.map((field) => (
+                            <AuthField
+                              key={field.name}
+                              field={field}
+                              value={formValues[field.name] ?? ""}
+                              onChange={(value) => handleFieldChange(field.name, value)}
+                              sports={sports}
+                            />
+                          ))}
+                        </div>
+                      ) : (
+                        <AuthField
+                          key={(row as FieldSpec).name}
+                          field={row as FieldSpec}
+                          value={formValues[(row as FieldSpec).name] ?? ""}
+                          onChange={(value) => handleFieldChange((row as FieldSpec).name, value)}
+                          sports={sports}
+                        />
+                      )
+                    )
                   ) : (
                     <>
                       <AuthField
@@ -310,9 +390,13 @@ export function AuthForm() {
                     disabled={isSignup ? signupStatus === "loading" : loginStatus === "loading"}
                   >
                     {isSignup
-                      ? signupStatus === "loading"
-                        ? "Creating Account…"
-                        : "Create Account"
+                      ? role === "Coach"
+                        ? signupStatus === "loading"
+                          ? "Submitting…"
+                          : "Submit Application"
+                        : signupStatus === "loading"
+                          ? "Creating Account…"
+                          : "Create Account"
                       : loginStatus === "loading"
                         ? "Logging In…"
                         : "Log In"}
@@ -329,19 +413,30 @@ export function AuthForm() {
   );
 }
 
+// Coach-only number fields — kept out of FieldSpec since it's the one place
+// that needs per-field min/max, not worth a generic mechanism for two cases.
+const NUMBER_FIELD_LIMITS: Record<string, { min: number; max?: number }> = {
+  experienceYears: { min: 0, max: 60 },
+  pricePerSession: { min: 1 },
+};
+
 function AuthField({
   field,
   value,
   onChange,
+  sports,
 }: {
   field: FieldSpec;
   value?: string;
   onChange?: (value: string) => void;
+  /** Only read when field.dynamicOptions === "sports". */
+  sports?: Sport[];
 }) {
   const [showPassword, setShowPassword] = useState(false);
   const label = field.optional ? `${field.label} (optional)` : field.label;
   const isPassword = field.type === "password";
   const required = !field.optional;
+  const numberLimits = NUMBER_FIELD_LIMITS[field.name];
 
   return (
     <div className="space-y-2">
@@ -356,16 +451,33 @@ function AuthField({
           required={required}
         />
       ) : field.type === "select" ? (
-        <Select value={value} onValueChange={(next) => onChange?.(next ?? "")}>
-          <SelectTrigger id={field.name} className="h-11 w-full justify-between">
+        <Select
+          value={value}
+          onValueChange={(next) => onChange?.(next ?? "")}
+          // base-ui's Select.Value shows the raw value in the trigger unless
+          // `items` is given — needed here since sport options are id/name
+          // pairs, not the value===label strings the other roles' fields use.
+          items={
+            field.dynamicOptions === "sports"
+              ? sports?.map((sport) => ({ value: sport.id, label: sport.name }))
+              : undefined
+          }
+        >
+          <SelectTrigger id={field.name} className="h-11! w-full justify-between">
             <SelectValue placeholder={field.placeholder} />
           </SelectTrigger>
           <SelectContent>
-            {field.options?.map((option) => (
-              <SelectItem key={option} value={option}>
-                {option}
-              </SelectItem>
-            ))}
+            {field.dynamicOptions === "sports"
+              ? sports?.map((sport) => (
+                  <SelectItem key={sport.id} value={sport.id}>
+                    {sport.name}
+                  </SelectItem>
+                ))
+              : field.options?.map((option) => (
+                  <SelectItem key={option} value={option}>
+                    {option}
+                  </SelectItem>
+                ))}
           </SelectContent>
         </Select>
       ) : isPassword ? (
@@ -378,7 +490,6 @@ function AuthField({
             value={value}
             onChange={onChange ? (event) => onChange(event.target.value) : undefined}
             required={required}
-            minLength={8}
           />
           <button
             type="button"
@@ -398,6 +509,7 @@ function AuthField({
           value={value}
           onChange={onChange ? (event) => onChange(event.target.value) : undefined}
           required={required}
+          {...(numberLimits && { min: numberLimits.min, max: numberLimits.max })}
         />
       )}
     </div>

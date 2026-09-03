@@ -34,7 +34,7 @@ export interface ExperienceInput {
 
 export interface CertificationInput {
   title: string;
-  issuer: string;
+  issuer?: string | null;
   issueYear?: number | null;
   credentialUrl?: string | null;
 }

@@ -91,10 +91,11 @@ export function CertificationsSection({
                     </Button>
                   </div>
                 </div>
-                <p className="text-sm text-muted-foreground">
-                  {cert.issuer}
-                  {cert.issueYear ? ` · ${cert.issueYear}` : ""}
-                </p>
+                {(cert.issuer || cert.issueYear) && (
+                  <p className="text-sm text-muted-foreground">
+                    {[cert.issuer, cert.issueYear].filter(Boolean).join(" · ")}
+                  </p>
+                )}
                 {cert.credentialUrl && (
                   <a
                     href={cert.credentialUrl}
@@ -142,7 +143,7 @@ function CertificationFormDialog({
 
     const input: CertificationInput = {
       title,
-      issuer,
+      issuer: issuer || null,
       issueYear: issueYear ? Number(issueYear) : null,
       credentialUrl: credentialUrl || null,
     };
@@ -171,13 +172,12 @@ function CertificationFormDialog({
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="cert-issuer">Issuer</Label>
+            <Label htmlFor="cert-issuer">Issuer (optional)</Label>
             <Input
               id="cert-issuer"
               placeholder="e.g. Badminton World Federation"
               value={issuer}
               onChange={(event) => setIssuer(event.target.value)}
-              required
             />
           </div>
 

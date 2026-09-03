@@ -140,7 +140,7 @@ model CoachCertification {
   coachProfileId String       @map("coach_profile_id")
   coachProfile   CoachProfile @relation(fields: [coachProfileId], references: [id], onDelete: Cascade)
   title          String
-  issuer         String
+  issuer         String?
   issueYear      Int?         @map("issue_year")
   credentialUrl  String?      @map("credential_url")
   sortOrder      Int          @default(0) @map("sort_order")

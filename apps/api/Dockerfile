@@ -44,4 +44,9 @@ USER nestjs
 EXPOSE 3001
 ENV PORT=3001
 
-CMD ["node", "apps/api/dist/main.js"]
+# Applies any migrations in apps/api/prisma/migrations that haven't been run
+# against this DATABASE_URL yet, then starts the server — so a new dev's
+# `docker compose up --build` is the only setup command needed; the Postgres
+# container's healthcheck (see docker-compose.yml) is what keeps this from
+# running before the database is actually ready to accept connections.
+CMD ["sh", "-c", "node_modules/.bin/prisma migrate deploy --schema=apps/api/prisma/schema.prisma && node apps/api/dist/main.js"]

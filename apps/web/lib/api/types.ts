@@ -50,7 +50,7 @@ export interface CoachCertification {
   id: string;
   coachProfileId: string;
   title: string;
-  issuer: string;
+  issuer: string | null;
   issueYear: number | null;
   credentialUrl: string | null;
   sortOrder: number;

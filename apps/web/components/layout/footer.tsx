@@ -14,33 +14,23 @@ interface FooterSection {
 
 const footerLinks: FooterSection[] = [
 	{
-		label: 'Sports',
-		links: [
-			{ title: 'Tennis', href: '#' },
-			{ title: 'Basketball', href: '#' },
-			{ title: 'Swimming', href: '#' },
-			{ title: 'View All Sports', href: '#' },
-		],
-	},
-	{
 		label: 'Platform',
 		links: [
-			{ title: 'Find a Coach', href: '#' },
-			{ title: 'Locations', href: '#' },
-			{ title: 'Training Programs', href: '#' },
-			{ title: 'Program Enquiry', href: '#' },
+			{ title: 'Find a Coach', href: '/coaches' },
+			{ title: 'Program Enquiry', href: '/enquiry' },
 		],
 	},
 	{
 		label: 'Partners',
 		links: [
-			{ title: 'Become a Coach', href: '#' },
-			{ title: 'Register Facility', href: '#' },
+			{ title: 'Register as a Coach', href: '/sign-up?role=coach' },
+			{ title: 'Register Facility', href: '/sign-up?role=venue' },
 		],
 	},
 ];
 
 const legalLinks: FooterLink[] = [
+	{ title: 'About Us', href: '#' },
 	{ title: 'Privacy Policy', href: '#' },
 	{ title: 'Terms of Service', href: '#' },
 ];

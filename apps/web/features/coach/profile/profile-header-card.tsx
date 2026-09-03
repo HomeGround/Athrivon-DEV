@@ -25,7 +25,7 @@ import { Label } from "@/components/ui/label";
 import { demoRatingSummary, demoStudentsCoachedCount } from "@/mocks/testimonials";
 import { cn, getInitials } from "@/lib/utils";
 import { ContactInfoDialog } from "./contact-info-dialog";
-import type { City, CoachProfile } from "@/lib/api/types";
+import type { CoachProfile } from "@/lib/api/types";
 
 function currentExperience(profile: CoachProfile) {
   const ongoing = profile.experiences.filter((experience) => !experience.endDate);
@@ -40,14 +40,11 @@ export function ProfileHeaderCard({
   fullName,
   email,
   mobile,
-  cityOptions,
 }: {
   profile: CoachProfile;
   fullName: string;
   email: string;
   mobile: string | null;
-  /** The platform's active city catalog, for the contact-info dialog's city picker. */
-  cityOptions: City[];
 }) {
   const [open, setOpen] = useState(false);
   const currentJob = currentExperience(profile);
@@ -96,18 +93,16 @@ export function ProfileHeaderCard({
             )}
 
             <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 pt-1 text-sm text-muted-foreground">
-              {profile.city && (
+              {profile.primaryAddressCity && (
                 <span className="flex items-center gap-1">
                   <MapPin className="size-3.5" />
-                  {profile.city.name}
+                  {profile.primaryAddressCity}
                 </span>
               )}
-              {profile.city && <span aria-hidden>·</span>}
+              {profile.primaryAddressCity && <span aria-hidden>·</span>}
               <ContactInfoDialog
                 email={email}
                 mobile={mobile}
-                cityId={profile.cityId}
-                cityOptions={cityOptions}
                 primaryAddress={{
                   street: profile.primaryAddressStreet,
                   locality: profile.primaryAddressLocality,
