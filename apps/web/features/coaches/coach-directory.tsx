@@ -39,10 +39,13 @@ export function CoachDirectory() {
   const sportParam = searchParams.get("sport");
   const initialSport =
     sportParam && (sportOptions as readonly string[]).includes(sportParam) ? sportParam : ALL_SPORTS;
+  const cityParam = searchParams.get("city");
+  const initialCity =
+    cityParam && (cityOptions as readonly string[]).includes(cityParam) ? cityParam : ALL_CITIES;
 
   const [query, setQuery] = useState("");
   const [sport, setSport] = useState<string>(initialSport);
-  const [city, setCity] = useState<string>(ALL_CITIES);
+  const [city, setCity] = useState<string>(initialCity);
   const [facility, setFacility] = useState<string>(ALL_FACILITIES);
   const [sort, setSort] = useState<SortOption>("Recommended");
 

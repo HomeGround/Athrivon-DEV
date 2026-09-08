@@ -6,6 +6,7 @@ import {
   Compass,
   LayoutDashboard,
   LogOut,
+  type LucideIcon,
   Menu,
   MapPin,
   Search,
@@ -39,6 +40,11 @@ import { useAuthUser } from "@/hooks/use-auth-user";
 const filterTriggerClassName =
   "data-[size=default]:h-9 gap-1.5 rounded-2xl border-foreground/10 bg-foreground/5 px-5 text-sm font-semibold text-muted-foreground hover:border-foreground/20 hover:text-foreground";
 
+// Sentinels for the "no filter" state of the header's sport/city selects —
+// kept out of the query string so a bare "/coaches" link stays clean.
+const ALL_SPORTS = "All Sports";
+const ALL_CITIES = "All Cities";
+
 const coachNavItems = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { label: "My Students", href: "/dashboard/students", icon: Users },
@@ -47,9 +53,58 @@ const coachNavItems = [
   { label: "My Journeys", href: "/dashboard/journeys", icon: Compass },
 ];
 
+/**
+ * One sport/city dropdown for the header's coach search. Shared by the
+ * inline desktop bar and the stacked mobile menu — `stacked` only changes
+ * the trigger's width/layout, not behaviour. Selecting the "All …" option
+ * clears that filter.
+ */
+function HeaderFilterSelect({
+  icon: Icon,
+  value,
+  onValueChange,
+  allLabel,
+  options,
+  stacked = false,
+}: {
+  icon: LucideIcon;
+  value: string;
+  onValueChange: (value: string) => void;
+  allLabel: string;
+  options: readonly string[];
+  stacked?: boolean;
+}) {
+  return (
+    <Select value={value} onValueChange={(next) => onValueChange(next ?? allLabel)}>
+      <SelectTrigger
+        className={stacked ? `w-full justify-between ${filterTriggerClassName}` : filterTriggerClassName}
+      >
+        <span className="flex items-center gap-1.5">
+          <Icon className="size-4" />
+          <SelectValue placeholder={allLabel} />
+        </span>
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value={allLabel}>{allLabel}</SelectItem>
+        {options.map((option) => (
+          <SelectItem key={option} value={option}>
+            {option}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
 export function Header() {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [sportFilter, setSportFilter] = useState<string>(ALL_SPORTS);
+  const [cityFilter, setCityFilter] = useState<string>(ALL_CITIES);
   const pathname = usePathname();
+  // The Elite Coaches page (/coaches) has its own sport/city/facility
+  // filters, so the header's search sub-bar (and its scrolled pill) would
+  // just be a redundant, non-functional copy there — hide it on that route.
+  const isCoachesPage = pathname === "/coaches";
   const user = useAuthUser();
   const metadata = user?.user_metadata as { full_name?: string; role?: string } | undefined;
   const displayName = metadata?.full_name ?? user?.email;
@@ -58,7 +113,16 @@ export function Header() {
   // including the landing page, not just on their dashboard.
   const isCoach = metadata?.role === "COACH";
   const ctaLabel = isCoach ? "Find Venues" : "Find Coaches";
-  const ctaHref = isCoach ? "#" : "/coaches";
+  // Carry the header's sport/city selection through to the Elite Coaches
+  // page as query params so it opens pre-filtered (see CoachDirectory).
+  const ctaHref = (() => {
+    if (isCoach) return "#";
+    const params = new URLSearchParams();
+    if (sportFilter !== ALL_SPORTS) params.set("sport", sportFilter);
+    if (cityFilter !== ALL_CITIES) params.set("city", cityFilter);
+    const query = params.toString();
+    return query ? `/coaches?${query}` : "/coaches";
+  })();
   // Picks the most specific (longest) matching href, not just the first
   // match in declaration order — "/dashboard" is a prefix of every other
   // coach route, so a naive first-match would always resolve to "Dashboard".
@@ -105,18 +169,18 @@ export function Header() {
             </span>
           </Link>
 
-          {scrolled && (
+          {scrolled && !isCoachesPage && (
             <button
               type="button"
               onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
               className="absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 items-center gap-2.5 rounded-full border border-foreground/15 bg-foreground/5 py-2 pl-5 pr-2 shadow-md shadow-black/20 transition-colors hover:border-foreground/25 hover:bg-foreground/10 md:flex"
             >
               <span className="whitespace-nowrap text-sm font-semibold text-foreground">
-                All Sports
+                {sportFilter}
               </span>
               <span className="h-4 w-px flex-shrink-0 bg-foreground/15" />
               <span className="whitespace-nowrap text-sm font-medium text-muted-foreground">
-                All Cities
+                {cityFilter}
               </span>
               <span className="ml-1 flex size-8 flex-shrink-0 items-center justify-center rounded-full bg-primary">
                 <Search className="size-4 text-primary-foreground" />
@@ -181,7 +245,7 @@ export function Header() {
         </div>
 
         <AnimatePresence initial={false}>
-          {!scrolled && (
+          {!scrolled && !isCoachesPage && (
             <motion.div
               key="filters"
               initial={{ height: 0, opacity: 0 }}
@@ -191,33 +255,20 @@ export function Header() {
               className="hidden overflow-hidden md:block"
             >
               <div className="flex items-center justify-center gap-2 pb-2">
-                <Select>
-                  <SelectTrigger className={filterTriggerClassName}>
-                    <Star className="size-4" />
-                    <SelectValue placeholder="All Sports" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {sportOptions.map((sport) => (
-                      <SelectItem key={sport} value={sport}>
-                        {sport}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-
-                <Select>
-                  <SelectTrigger className={filterTriggerClassName}>
-                    <MapPin className="size-4" />
-                    <SelectValue placeholder="All Cities" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {cityOptions.map((city) => (
-                      <SelectItem key={city} value={city}>
-                        {city}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <HeaderFilterSelect
+                  icon={Star}
+                  value={sportFilter}
+                  onValueChange={setSportFilter}
+                  allLabel={ALL_SPORTS}
+                  options={sportOptions}
+                />
+                <HeaderFilterSelect
+                  icon={MapPin}
+                  value={cityFilter}
+                  onValueChange={setCityFilter}
+                  allLabel={ALL_CITIES}
+                  options={cityOptions}
+                />
 
                 <Link
                   href={ctaHref}
@@ -234,48 +285,37 @@ export function Header() {
 
       {mobileOpen && (
         <div className="space-y-3 border-t border-border px-4 py-4 md:hidden">
-          <Select>
-            <SelectTrigger className={`w-full justify-between ${filterTriggerClassName}`}>
-              <span className="flex items-center gap-1.5">
-                <Star className="size-4" />
-                <SelectValue placeholder="All Sports" />
-              </span>
-            </SelectTrigger>
-            <SelectContent>
-              {sportOptions.map((sport) => (
-                <SelectItem key={sport} value={sport}>
-                  {sport}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          {!isCoachesPage && (
+            <>
+              <HeaderFilterSelect
+                icon={Star}
+                value={sportFilter}
+                onValueChange={setSportFilter}
+                allLabel={ALL_SPORTS}
+                options={sportOptions}
+                stacked
+              />
+              <HeaderFilterSelect
+                icon={MapPin}
+                value={cityFilter}
+                onValueChange={setCityFilter}
+                allLabel={ALL_CITIES}
+                options={cityOptions}
+                stacked
+              />
 
-          <Select>
-            <SelectTrigger className={`w-full justify-between ${filterTriggerClassName}`}>
-              <span className="flex items-center gap-1.5">
-                <MapPin className="size-4" />
-                <SelectValue placeholder="All Cities" />
-              </span>
-            </SelectTrigger>
-            <SelectContent>
-              {cityOptions.map((city) => (
-                <SelectItem key={city} value={city}>
-                  {city}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+              <Link
+                href={ctaHref}
+                onClick={() => setMobileOpen(false)}
+                className={buttonVariants({ className: "h-9 w-full gap-1.5 rounded-2xl text-sm font-bold" })}
+              >
+                <Search className="size-4" />
+                {ctaLabel}
+              </Link>
 
-          <Link
-            href={ctaHref}
-            onClick={() => setMobileOpen(false)}
-            className={buttonVariants({ className: "h-9 w-full gap-1.5 rounded-2xl text-sm font-bold" })}
-          >
-            <Search className="size-4" />
-            {ctaLabel}
-          </Link>
-
-          <hr className="border-border" />
+              <hr className="border-border" />
+            </>
+          )}
 
           {user ? (
             <>
