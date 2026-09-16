@@ -3,8 +3,6 @@
 import {
   CalendarClock,
   ChevronDown,
-  Compass,
-  LayoutDashboard,
   LogOut,
   type LucideIcon,
   Menu,
@@ -12,7 +10,6 @@ import {
   Search,
   Star,
   UserRound,
-  Users,
   X,
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
@@ -46,11 +43,8 @@ const ALL_SPORTS = "All Sports";
 const ALL_CITIES = "All Cities";
 
 const coachNavItems = [
-  { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
-  { label: "My Students", href: "/dashboard/students", icon: Users },
-  { label: "My Sessions", href: "/dashboard/sessions", icon: CalendarClock },
   { label: "My Profile", href: "/dashboard/profile", icon: UserRound },
-  { label: "My Journeys", href: "/dashboard/journeys", icon: Compass },
+  { label: "My Sessions", href: "/dashboard/sessions", icon: CalendarClock },
 ];
 
 /**

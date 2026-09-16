@@ -11,7 +11,7 @@ export const roles = [
   "Communities & Venues",
 ] as const;
 
-export type AuthMode = "signup" | "login";
+export type AuthMode = "signup" | "login" | "forgot-password";
 export type Role = (typeof roles)[number];
 
 export const roleToDbRole: Record<Role, DbRole> = {

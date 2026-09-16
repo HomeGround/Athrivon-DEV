@@ -7,7 +7,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type SubmitEvent } from "react";
 import { fetchSports } from "@/lib/api/catalog";
 import type { Sport } from "@/lib/api/types";
-import { validateMobile, validatePassword } from "@/lib/utils";
+import { validateEmail, validateMobile, validatePassword } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -42,6 +42,25 @@ const EASE = [0.16, 1, 0.3, 1] as const;
 
 type SignupStatus = "idle" | "loading" | "error" | "check-email";
 
+/**
+ * Catches whitespace-only input in required text fields — HTML's native
+ * `required` constraint only rejects a truly empty value, so "   " passes it
+ * silently. Password/select fields are validated separately (their own
+ * dedicated checks), so this only covers plain text/tel/number/email/textarea.
+ */
+function validateRequiredFields(role: Role, formValues: Record<string, string>): string | null {
+  for (const row of roleFields[role]) {
+    const fields = Array.isArray(row) ? row : [row];
+    for (const field of fields) {
+      if (field.optional || field.type === "password" || field.type === "select") continue;
+      if (!(formValues[field.name] ?? "").trim()) {
+        return `${field.label} is required`;
+      }
+    }
+  }
+  return null;
+}
+
 /** Coach-only fields beyond the shared ones (name/mobile/email/password) — validated here since they need more than what HTML `required`/`min`/`max` can express. */
 function validateCoachFields(formValues: Record<string, string>): string | null {
   if (!formValues.primarySportId) return "Select your primary sport";
@@ -60,9 +79,11 @@ function validateCoachFields(formValues: Record<string, string>): string | null 
 export function AuthForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [mode, setMode] = useState<AuthMode>(
-    searchParams.get("mode") === "login" ? "login" : "signup"
-  );
+  const [mode, setMode] = useState<AuthMode>(() => {
+    const param = searchParams.get("mode");
+    if (param === "login" || param === "forgot-password") return param;
+    return "signup";
+  });
   const [role, setRole] = useState<Role>(() => roleFromQueryParam(searchParams.get("role")));
   const [formValues, setFormValues] = useState<Record<string, string>>({});
   const [signupStatus, setSignupStatus] = useState<SignupStatus>("idle");
@@ -70,8 +91,12 @@ export function AuthForm() {
   const [loginEmail, setLoginEmail] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
   const [loginStatus, setLoginStatus] = useState<"idle" | "loading" | "error">("idle");
+  const [forgotEmail, setForgotEmail] = useState("");
+  const [forgotStatus, setForgotStatus] = useState<"idle" | "loading" | "error" | "sent">("idle");
+  const [forgotError, setForgotError] = useState<string | null>(null);
   const [sports, setSports] = useState<Sport[]>([]);
   const isSignup = mode === "signup";
+  const isForgotPassword = mode === "forgot-password";
 
   // Only the Coach signup form needs the sport catalog (Primary Sport
   // select) — fetched once, lazily, the first time that role is selected.
@@ -87,6 +112,8 @@ export function AuthForm() {
     setLoginStatus("idle");
     setSignupStatus("idle");
     setSignupError(null);
+    setForgotStatus("idle");
+    setForgotError(null);
   }
 
   function handleRoleChange(nextRole: Role) {
@@ -109,6 +136,20 @@ export function AuthForm() {
     const password = formValues.password ?? "";
     const mobile = formValues.mobile ?? "";
     const fullName = formValues[nameFieldByRole[role]] ?? "";
+
+    const requiredFieldError = validateRequiredFields(role, formValues);
+    if (requiredFieldError) {
+      setSignupStatus("error");
+      setSignupError(requiredFieldError);
+      return;
+    }
+
+    const emailError = validateEmail(email);
+    if (emailError) {
+      setSignupStatus("error");
+      setSignupError(emailError);
+      return;
+    }
 
     const passwordError = validatePassword(password);
     if (passwordError) {
@@ -165,6 +206,18 @@ export function AuthForm() {
       return;
     }
 
+    // Supabase's documented signal for "this email already belongs to a
+    // confirmed account": signUp succeeds with no error and no session, but
+    // returns an empty identities array instead of creating a new identity.
+    // Without this check, someone re-signing up on an existing email (e.g.
+    // to switch role) would be shown "check your email" even though no
+    // account or role change actually happened.
+    if (data.user && data.user.identities?.length === 0) {
+      setSignupStatus("error");
+      setSignupError("An account with this email already exists. Please log in instead.");
+      return;
+    }
+
     if (data.session) {
       router.push("/dashboard");
       return;
@@ -192,6 +245,37 @@ export function AuthForm() {
     router.push("/dashboard");
   }
 
+  async function handleForgotPasswordSubmit(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    const emailError = validateEmail(forgotEmail);
+    if (emailError) {
+      setForgotStatus("error");
+      setForgotError(emailError);
+      return;
+    }
+
+    setForgotStatus("loading");
+    setForgotError(null);
+
+    const supabase = createClient();
+    const { error } = await supabase.auth.resetPasswordForEmail(forgotEmail, {
+      redirectTo: `${window.location.origin}/auth/callback?next=/auth/update-password`,
+    });
+
+    // Supabase intentionally reports success here whether or not the email
+    // has an account, to avoid leaking which emails are registered — so
+    // "sent" is shown even on a non-existent email, same as most auth
+    // providers' forgot-password flows.
+    if (error) {
+      setForgotStatus("error");
+      setForgotError(error.message);
+      return;
+    }
+
+    setForgotStatus("sent");
+  }
+
   return (
     <div className="flex h-screen w-full items-center justify-center overflow-hidden bg-background px-4 py-6">
       <div className="w-full max-w-md">
@@ -206,32 +290,34 @@ export function AuthForm() {
         <motion.div layout transition={{ layout: { duration: 0.3, ease: EASE } }} className="overflow-hidden rounded-3xl">
         <Card className="max-h-[85vh] overflow-y-auto rounded-3xl p-8 md:p-10">
         <CardHeader className="px-0 text-center">
-          <div className="mx-auto inline-flex rounded-full border border-border p-1">
-            <button
-              type="button"
-              onClick={() => switchMode("signup")}
-              aria-pressed={isSignup}
-              className={`rounded-full px-5 py-2 text-sm font-medium transition-colors ${
-                isSignup
-                  ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              Create Account
-            </button>
-            <button
-              type="button"
-              onClick={() => switchMode("login")}
-              aria-pressed={!isSignup}
-              className={`rounded-full px-5 py-2 text-sm font-medium transition-colors ${
-                !isSignup
-                  ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              Log In
-            </button>
-          </div>
+          {!isForgotPassword && (
+            <div className="mx-auto inline-flex rounded-full border border-border p-1">
+              <button
+                type="button"
+                onClick={() => switchMode("signup")}
+                aria-pressed={isSignup}
+                className={`rounded-full px-5 py-2 text-sm font-medium transition-colors ${
+                  isSignup
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                Create Account
+              </button>
+              <button
+                type="button"
+                onClick={() => switchMode("login")}
+                aria-pressed={!isSignup}
+                className={`rounded-full px-5 py-2 text-sm font-medium transition-colors ${
+                  !isSignup
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                Log In
+              </button>
+            </div>
+          )}
 
           <AnimatePresence mode="popLayout" initial={false}>
             <motion.div
@@ -242,12 +328,14 @@ export function AuthForm() {
               transition={{ duration: 0.2, ease: EASE }}
             >
               <CardTitle className="mt-6 text-3xl font-semibold">
-                {isSignup ? "Create an account" : "Welcome Back"}
+                {isForgotPassword ? "Reset your password" : isSignup ? "Create an account" : "Welcome Back"}
               </CardTitle>
               <CardDescription>
-                {isSignup
-                  ? "Join the Athrivon community"
-                  : "Sign in to continue your sports journey"}
+                {isForgotPassword
+                  ? "Enter your email and we'll send you a link to reset your password."
+                  : isSignup
+                    ? "Join the Athrivon community"
+                    : "Sign in to continue your sports journey"}
               </CardDescription>
             </motion.div>
           </AnimatePresence>
@@ -262,146 +350,204 @@ export function AuthForm() {
               exit={{ opacity: 0, y: -6 }}
               transition={{ duration: 0.2, ease: EASE }}
             >
-              {isSignup && (
-                <div className="mb-6 space-y-2 text-left">
-                  <Label>I&apos;m joining as</Label>
-                  <Select value={role} onValueChange={(value) => handleRoleChange(value as Role)}>
-                    <SelectTrigger className="h-11! w-full justify-between">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {roles.map((item) => (
-                        <SelectItem key={item} value={item}>
-                          {item}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              )}
+              {isForgotPassword ? (
+                forgotStatus === "sent" ? (
+                  <div className="space-y-5 text-left">
+                    <p className="rounded-lg border border-border bg-muted/40 p-4 text-sm text-muted-foreground">
+                      If an account exists for {forgotEmail}, we&apos;ve sent a link to reset your
+                      password.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => switchMode("login")}
+                      className="text-sm font-medium text-foreground underline underline-offset-4 hover:text-foreground/80"
+                    >
+                      Back to log in
+                    </button>
+                  </div>
+                ) : (
+                  <form className="space-y-5 text-left" onSubmit={handleForgotPasswordSubmit}>
+                    <AuthField
+                      field={{
+                        name: "forgot-email",
+                        label: "Email",
+                        type: "email",
+                        placeholder: "you@example.com",
+                      }}
+                      value={forgotEmail}
+                      onChange={(value) => {
+                        setForgotEmail(value);
+                        setForgotStatus("idle");
+                      }}
+                    />
 
-              {isSignup && signupStatus === "check-email" ? (
-                <p className="rounded-lg border border-border bg-muted/40 p-4 text-sm text-muted-foreground">
-                  Check your email to confirm your account, then log in.
-                </p>
+                    {forgotStatus === "error" && forgotError && (
+                      <p className="text-xs font-medium text-destructive">{forgotError}</p>
+                    )}
+
+                    <Button
+                      type="submit"
+                      size="lg"
+                      className="h-11 w-full text-base"
+                      disabled={forgotStatus === "loading"}
+                    >
+                      {forgotStatus === "loading" ? "Sending…" : "Send Reset Link"}
+                    </Button>
+
+                    <button
+                      type="button"
+                      onClick={() => switchMode("login")}
+                      className="block text-sm font-medium text-muted-foreground underline underline-offset-4 hover:text-foreground"
+                    >
+                      Back to log in
+                    </button>
+                  </form>
+                )
               ) : (
-                <form
-                  className="space-y-5 text-left"
-                  onSubmit={isSignup ? handleSignupSubmit : handleLoginSubmit}
-                >
-                  {isSignup ? (
-                    roleFields[role].map((row, index) =>
-                      Array.isArray(row) ? (
-                        <div key={index} className="grid grid-cols-2 gap-4">
-                          {row.map((field) => (
+                <>
+                  {isSignup && (
+                    <div className="mb-6 space-y-2 text-left">
+                      <Label>I&apos;m joining as</Label>
+                      <Select value={role} onValueChange={(value) => handleRoleChange(value as Role)}>
+                        <SelectTrigger className="h-11! w-full justify-between">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {roles.map((item) => (
+                            <SelectItem key={item} value={item}>
+                              {item}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
+
+                  {isSignup && signupStatus === "check-email" ? (
+                    <p className="rounded-lg border border-border bg-muted/40 p-4 text-sm text-muted-foreground">
+                      Check your email to confirm your account, then log in.
+                    </p>
+                  ) : (
+                    <form
+                      className="space-y-5 text-left"
+                      onSubmit={isSignup ? handleSignupSubmit : handleLoginSubmit}
+                    >
+                      {isSignup ? (
+                        roleFields[role].map((row, index) =>
+                          Array.isArray(row) ? (
+                            <div key={index} className="grid grid-cols-2 gap-4">
+                              {row.map((field) => (
+                                <AuthField
+                                  key={field.name}
+                                  field={field}
+                                  value={formValues[field.name] ?? ""}
+                                  onChange={(value) => handleFieldChange(field.name, value)}
+                                  sports={sports}
+                                />
+                              ))}
+                            </div>
+                          ) : (
                             <AuthField
-                              key={field.name}
-                              field={field}
-                              value={formValues[field.name] ?? ""}
-                              onChange={(value) => handleFieldChange(field.name, value)}
+                              key={(row as FieldSpec).name}
+                              field={row as FieldSpec}
+                              value={formValues[(row as FieldSpec).name] ?? ""}
+                              onChange={(value) => handleFieldChange((row as FieldSpec).name, value)}
                               sports={sports}
                             />
-                          ))}
-                        </div>
+                          )
+                        )
                       ) : (
-                        <AuthField
-                          key={(row as FieldSpec).name}
-                          field={row as FieldSpec}
-                          value={formValues[(row as FieldSpec).name] ?? ""}
-                          onChange={(value) => handleFieldChange((row as FieldSpec).name, value)}
-                          sports={sports}
-                        />
-                      )
-                    )
-                  ) : (
-                    <>
-                      <AuthField
-                        field={{
-                          name: "login-email",
-                          label: "Email",
-                          type: "email",
-                          placeholder: "you@example.com",
-                        }}
-                        value={loginEmail}
-                        onChange={(value) => {
-                          setLoginEmail(value);
-                          setLoginStatus("idle");
-                        }}
-                      />
-                      <AuthField
-                        field={{
-                          name: "login-password",
-                          label: "Password",
-                          type: "password",
-                          placeholder: "Min. 8 characters",
-                        }}
-                        value={loginPassword}
-                        onChange={(value) => {
-                          setLoginPassword(value);
-                          setLoginStatus("idle");
-                        }}
-                      />
-                      <div className="flex items-center justify-between">
-                        {loginStatus === "error" ? (
-                          <p className="text-xs font-medium text-destructive">
-                            Invalid email or password
-                          </p>
-                        ) : (
-                          <span />
-                        )}
-                        <a
-                          href="#"
-                          className="text-xs font-medium text-muted-foreground underline underline-offset-4 hover:text-foreground"
-                        >
-                          Forgot password?
-                        </a>
-                      </div>
-                    </>
-                  )}
+                        <>
+                          <AuthField
+                            field={{
+                              name: "login-email",
+                              label: "Email",
+                              type: "email",
+                              placeholder: "you@example.com",
+                            }}
+                            value={loginEmail}
+                            onChange={(value) => {
+                              setLoginEmail(value);
+                              setLoginStatus("idle");
+                            }}
+                          />
+                          <AuthField
+                            field={{
+                              name: "login-password",
+                              label: "Password",
+                              type: "password",
+                              placeholder: "Min. 8 characters",
+                            }}
+                            value={loginPassword}
+                            onChange={(value) => {
+                              setLoginPassword(value);
+                              setLoginStatus("idle");
+                            }}
+                          />
+                          <div className="flex items-center justify-between">
+                            {loginStatus === "error" ? (
+                              <p className="text-xs font-medium text-destructive">
+                                Invalid email or password
+                              </p>
+                            ) : (
+                              <span />
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => switchMode("forgot-password")}
+                              className="text-xs font-medium text-muted-foreground underline underline-offset-4 hover:text-foreground"
+                            >
+                              Forgot password?
+                            </button>
+                          </div>
+                        </>
+                      )}
 
-                  {isSignup && signupStatus === "error" && signupError && (
-                    <p className="text-xs font-medium text-destructive">{signupError}</p>
-                  )}
+                      {isSignup && signupStatus === "error" && signupError && (
+                        <p className="text-xs font-medium text-destructive">{signupError}</p>
+                      )}
 
-                  {isSignup && (
-                    <label className="flex items-start gap-2 pt-2 text-xs leading-4 text-muted-foreground">
-                      <input
-                        type="checkbox"
-                        required
-                        className="mt-0.5 size-3.5 shrink-0 rounded-sm border border-input"
-                      />
-                      <span>
-                        By creating an account, you agree to our{" "}
-                        <a href="#" className="font-medium underline underline-offset-2">
-                          Terms and Services
-                        </a>{" "}
-                        and{" "}
-                        <a href="#" className="font-medium underline underline-offset-2">
-                          Privacy Policy
-                        </a>
-                      </span>
-                    </label>
-                  )}
+                      {isSignup && (
+                        <label className="flex items-start gap-2 pt-2 text-xs leading-4 text-muted-foreground">
+                          <input
+                            type="checkbox"
+                            required
+                            className="mt-0.5 size-3.5 shrink-0 rounded-sm border border-input"
+                          />
+                          <span>
+                            By creating an account, you agree to our{" "}
+                            <a href="#" className="font-medium underline underline-offset-2">
+                              Terms and Services
+                            </a>{" "}
+                            and{" "}
+                            <a href="#" className="font-medium underline underline-offset-2">
+                              Privacy Policy
+                            </a>
+                          </span>
+                        </label>
+                      )}
 
-                  <Button
-                    type="submit"
-                    size="lg"
-                    className="h-11 w-full text-base"
-                    disabled={isSignup ? signupStatus === "loading" : loginStatus === "loading"}
-                  >
-                    {isSignup
-                      ? role === "Coach"
-                        ? signupStatus === "loading"
-                          ? "Submitting…"
-                          : "Submit Application"
-                        : signupStatus === "loading"
-                          ? "Creating Account…"
-                          : "Create Account"
-                      : loginStatus === "loading"
-                        ? "Logging In…"
-                        : "Log In"}
-                  </Button>
-                </form>
+                      <Button
+                        type="submit"
+                        size="lg"
+                        className="h-11 w-full text-base"
+                        disabled={isSignup ? signupStatus === "loading" : loginStatus === "loading"}
+                      >
+                        {isSignup
+                          ? role === "Coach"
+                            ? signupStatus === "loading"
+                              ? "Submitting…"
+                              : "Submit Application"
+                            : signupStatus === "loading"
+                              ? "Creating Account…"
+                              : "Create Account"
+                          : loginStatus === "loading"
+                            ? "Logging In…"
+                            : "Log In"}
+                      </Button>
+                    </form>
+                  )}
+                </>
               )}
             </motion.div>
           </AnimatePresence>

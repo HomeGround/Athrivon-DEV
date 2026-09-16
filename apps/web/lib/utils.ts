@@ -14,6 +14,11 @@ export function getInitials(name: string) {
     .join("")
 }
 
+/** Validates a well-formed email address (defense-in-depth alongside the input's native `type="email"` check). */
+export function validateEmail(raw: string): string | null {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(raw) ? null : "Enter a valid email address"
+}
+
 /** Strips formatting and validates an Indian 10-digit mobile number, however the visitor typed it ("+91 98765 43210", "09876543210", "9876543210", …). */
 export function validateMobile(raw: string): string | null {
   let digits = raw.replace(/\D/g, "")
