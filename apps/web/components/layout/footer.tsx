@@ -30,7 +30,7 @@ const footerLinks: FooterSection[] = [
 ];
 
 const legalLinks: FooterLink[] = [
-	{ title: 'About Us', href: '#' },
+	{ title: 'About Us', href: '/about' },
 	{ title: 'Privacy Policy', href: '#' },
 	{ title: 'Terms of Service', href: '#' },
 ];
