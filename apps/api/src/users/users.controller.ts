@@ -3,7 +3,7 @@ import { SupabaseAuth } from "../auth/decorators/supabase-auth.decorator";
 import type { AuthenticatedRequest } from "../auth/guards/supabase-auth.guard";
 import { StorageService } from "../storage/storage.service";
 import { UpdateMobileDto } from "./dto/update-mobile.dto";
-import type { UserWithCoachProfile } from "./users.service";
+import type { UserWithProfiles } from "./users.service";
 import { UsersService } from "./users.service";
 
 @Controller("users")
@@ -13,23 +13,35 @@ export class UsersController {
     private readonly storage: StorageService,
   ) {}
 
-  // req.user / updateMobile's result always carry the coach profile's raw
-  // stored paths (avatarPath/coverImagePath/mediaItems[].path) — this maps
-  // them to display URLs before they leave the API, same as every
-  // profile-returning endpoint in coach-profile.controller.ts.
-  private withResolvedUrls(user: UserWithCoachProfile) {
-    if (!user.coachProfile) return user;
-
-    const { mediaItems, ...profile } = user.coachProfile;
-    return {
-      ...user,
-      coachProfile: {
+  // req.user / updateMobile's result always carry the coach/venue profile's
+  // raw stored paths (avatarPath/coverImagePath/logoPath/mediaItems[].path)
+  // — this maps them to display URLs before they leave the API, same as
+  // every profile-returning endpoint in coach-profile.controller.ts and
+  // venue-profile.controller.ts.
+  private withResolvedUrls(user: UserWithProfiles) {
+    const coachProfile = (() => {
+      if (!user.coachProfile) return user.coachProfile;
+      const { mediaItems, ...profile } = user.coachProfile;
+      return {
         ...this.storage.withProfileUrls(profile),
         mediaItems: mediaItems.map((item) =>
           this.storage.withMediaItemUrl(item),
         ),
-      },
-    };
+      };
+    })();
+
+    const venueProfile = (() => {
+      if (!user.venueProfile) return user.venueProfile;
+      const { mediaItems, ...profile } = user.venueProfile;
+      return {
+        ...this.storage.withVenueProfileUrls(profile),
+        mediaItems: mediaItems.map((item) =>
+          this.storage.withMediaItemUrl(item),
+        ),
+      };
+    })();
+
+    return { ...user, coachProfile, venueProfile };
   }
 
   @Get("me")

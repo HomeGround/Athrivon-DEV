@@ -28,6 +28,7 @@ model Sport {
   updatedAt DateTime @updatedAt @map("updated_at")
 
   coachSports CoachSport[]
+  venueSports VenueSport[]
 
   @@map("sports")
 }
@@ -41,6 +42,7 @@ model City {
   updatedAt DateTime @updatedAt @map("updated_at")
 
   coachProfiles CoachProfile[]
+  venueProfiles VenueProfile[]
 
   @@map("cities")
 }
@@ -55,7 +57,12 @@ model User {
   createdAt  DateTime @default(now()) @map("created_at")
   updatedAt  DateTime @updatedAt @map("updated_at")
 
-  coachProfile CoachProfile?
+  coachProfile           CoachProfile?
+  venueProfile           VenueProfile?
+  coachAssistantProfile  CoachAssistantProfile?
+
+  venueFeedbackGiven     VenueFeedback[]
+  venueSportIssuesFiled  VenueSportIssue[]
 
   @@map("users")
 }
@@ -94,6 +101,7 @@ model CoachProfile {
   certifications  CoachCertification[]
   achievements    CoachAchievement[]
   mediaItems      CoachMediaItem[]
+  assistantAssignments CoachAssistantAssignment[]
 
   createdAt       DateTime @default(now()) @map("created_at")
   updatedAt       DateTime @updatedAt @map("updated_at")
@@ -180,4 +188,216 @@ model CoachMediaItem {
   createdAt      DateTime       @default(now()) @map("created_at")
 
   @@map("coach_media_items")
+}
+
+model VenueProfile {
+  id              String   @id @default(cuid())
+  userId          String   @unique @map("user_id")
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  description     String?
+  logoPath        String?  @map("logo_path")
+  coverImagePath  String?  @map("cover_image_path")
+
+  // Catalog-linked city for structured search/filtering (mirrors
+  // CoachProfile.cityId) — left null at signup, set later via a profile
+  // page; distinct from the free-text address fields below.
+  cityId          String?  @map("city_id")
+  city            City?    @relation(fields: [cityId], references: [id])
+
+  addressStreet   String?  @map("address_street")
+  addressLocality String?  @map("address_locality")
+  addressCity     String?  @map("address_city")
+  addressState    String?  @map("address_state")
+  addressCountry  String?  @map("address_country")
+  addressZipcode  String?  @map("address_zipcode")
+
+  sportsSupported VenueSport[]
+  // Generic facility perks (parking, wifi, lockers, cafeteria) — distinct
+  // from the sport facilities modeled by VenueSport below, which carry
+  // their own structured location/timings/condition/issues/rent data.
+  amenities       String[] @default([])
+  mediaItems      VenueMediaItem[]
+  feedback        VenueFeedback[]
+
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@map("venue_profiles")
+}
+
+model VenueSport {
+  id             String       @id @default(cuid())
+  venueProfileId String       @map("venue_profile_id")
+  venueProfile   VenueProfile @relation(fields: [venueProfileId], references: [id], onDelete: Cascade)
+  sportId        String       @map("sport_id")
+  sport          Sport        @relation(fields: [sportId], references: [id])
+  // Nullable because the best-effort signup seeding (matching free-text
+  // sport names against the catalog) has no pricing data — left for the
+  // venue to fill in via the profile page. The add/edit form itself
+  // requires a rent for any sport added there. One rent applies across all
+  // of this sport's facilities — facilities differ in location/condition/
+  // hours, not price.
+  rentPerHour    Int?         @map("rent_per_hour")
+  sortOrder      Int          @default(0) @map("sort_order")
+  createdAt      DateTime     @default(now()) @map("created_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
+
+  facilities     VenueSportFacility[]
+
+  @@unique([venueProfileId, sportId])
+  @@map("venue_sports")
+}
+
+enum AmenityCondition {
+  GOOD             @map("good")
+  FAIR             @map("fair")
+  POOR             @map("poor")
+  UNDER_MAINTENANCE @map("under_maintenance")
+}
+
+// One physical instance of a sport a venue offers — a basketball court, a
+// swimming lane, a billiards table, a skating rink slot. A venue with 3
+// basketball courts creates 3 of these, each named by the venue and each
+// carrying its own location, condition, weekly hours, and issue log, since
+// those can differ instance to instance even for the same sport.
+model VenueSportFacility {
+  id             String       @id @default(cuid())
+  venueSportId   String       @map("venue_sport_id")
+  venueSport     VenueSport   @relation(fields: [venueSportId], references: [id], onDelete: Cascade)
+  // Venue-chosen name, e.g. "Center Court", "Lane 2", "Table 1".
+  label          String
+  // Free-text placement within the facility, e.g. "2nd Floor, near entrance".
+  locationLabel  String?      @map("location_label")
+  condition      AmenityCondition @default(GOOD)
+  sortOrder      Int          @default(0) @map("sort_order")
+  createdAt      DateTime     @default(now()) @map("created_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
+
+  availability   VenueSportAvailability[]
+  issues         VenueSportIssue[]
+
+  @@unique([venueSportId, label])
+  @@map("venue_sport_facilities")
+}
+
+enum Weekday {
+  MONDAY    @map("monday")
+  TUESDAY   @map("tuesday")
+  WEDNESDAY @map("wednesday")
+  THURSDAY  @map("thursday")
+  FRIDAY    @map("friday")
+  SATURDAY  @map("saturday")
+  SUNDAY    @map("sunday")
+}
+
+// One row per (facility, weekday) — lets each facility set different hours
+// per day, or mark a day closed entirely, rather than one blanket time range.
+model VenueSportAvailability {
+  id              String             @id @default(cuid())
+  venueFacilityId String             @map("venue_facility_id")
+  venueFacility   VenueSportFacility @relation(fields: [venueFacilityId], references: [id], onDelete: Cascade)
+  weekday         Weekday
+  // Stored as "HH:mm" (24-hour, local to the facility) — no timezone
+  // handling needed since a facility's hours are inherently local.
+  openTime        String?            @map("open_time")
+  closeTime       String?            @map("close_time")
+  isClosed        Boolean            @default(false) @map("is_closed")
+  createdAt       DateTime           @default(now()) @map("created_at")
+  updatedAt       DateTime           @updatedAt @map("updated_at")
+
+  @@unique([venueFacilityId, weekday])
+  @@map("venue_sport_availability")
+}
+
+enum IssueStatus {
+  OPEN         @map("open")
+  IN_PROGRESS  @map("in_progress")
+  RESOLVED     @map("resolved")
+}
+
+// A running maintenance log per facility — multiple issues over time
+// rather than a single overwritten status field.
+model VenueSportIssue {
+  id              String             @id @default(cuid())
+  venueFacilityId String             @map("venue_facility_id")
+  venueFacility   VenueSportFacility @relation(fields: [venueFacilityId], references: [id], onDelete: Cascade)
+  // Nullable: the venue owner can log an issue themselves, or a platform
+  // user (coach/athlete) can report one — SetNull keeps the log entry if
+  // the reporting account is later deleted.
+  reportedById    String?            @map("reported_by_id")
+  reportedBy      User?              @relation(fields: [reportedById], references: [id], onDelete: SetNull)
+  description     String
+  status          IssueStatus        @default(OPEN)
+  reportedAt      DateTime           @default(now()) @map("reported_at")
+  resolvedAt      DateTime?          @map("resolved_at")
+
+  @@map("venue_sport_issues")
+}
+
+// Facility-level review from a platform user — not tied to a specific
+// amenity. One row per (venue, user): a user updates their existing
+// review rather than stacking duplicates.
+model VenueFeedback {
+  id             String       @id @default(cuid())
+  venueProfileId String       @map("venue_profile_id")
+  venueProfile   VenueProfile @relation(fields: [venueProfileId], references: [id], onDelete: Cascade)
+  userId         String       @map("user_id")
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  rating         Int
+  comment        String?
+  createdAt      DateTime     @default(now()) @map("created_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
+
+  @@unique([venueProfileId, userId])
+  @@map("venue_feedback")
+}
+
+enum VenueMediaType {
+  IMAGE @map("image")
+  VIDEO @map("video")
+}
+
+model VenueMediaItem {
+  id             String         @id @default(cuid())
+  venueProfileId String         @map("venue_profile_id")
+  venueProfile   VenueProfile   @relation(fields: [venueProfileId], references: [id], onDelete: Cascade)
+  path           String
+  type           VenueMediaType @default(IMAGE)
+  caption        String?
+  sortOrder      Int            @default(0) @map("sort_order")
+  createdAt      DateTime       @default(now()) @map("created_at")
+
+  @@map("venue_media_items")
+}
+
+// Assistants don't self-signup (see AGENTS/README) — this row is created
+// empty when an admin first grants the COACH_ASSISTANT role, then linked to
+// one or more coaches via CoachAssistantAssignment (built through the
+// admin page that's still to come).
+model CoachAssistantProfile {
+  id          String                      @id @default(cuid())
+  userId      String                      @unique @map("user_id")
+  user        User                        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  assignments CoachAssistantAssignment[]
+
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("coach_assistant_profiles")
+}
+
+// Many-to-many: one assistant can work under multiple coaches, and one
+// coach can have multiple assistants.
+model CoachAssistantAssignment {
+  id                      String                 @id @default(cuid())
+  coachAssistantProfileId String                 @map("coach_assistant_profile_id")
+  coachAssistantProfile   CoachAssistantProfile  @relation(fields: [coachAssistantProfileId], references: [id], onDelete: Cascade)
+  coachProfileId          String                 @map("coach_profile_id")
+  coachProfile            CoachProfile           @relation(fields: [coachProfileId], references: [id], onDelete: Cascade)
+  assignedAt              DateTime               @default(now()) @map("assigned_at")
+
+  @@unique([coachAssistantProfileId, coachProfileId])
+  @@map("coach_assistant_assignments")
 }

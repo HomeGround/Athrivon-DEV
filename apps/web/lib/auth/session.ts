@@ -1,6 +1,6 @@
 import "server-only";
 import { redirect } from "next/navigation";
-import type { CoachProfile, CurrentUser } from "@/lib/api/types";
+import type { CoachProfile, CurrentUser, VenueProfile } from "@/lib/api/types";
 import { createClient } from "@/lib/supabase/server";
 
 // Server-side requests (this file only runs on the server) prefer `API_URL`
@@ -50,6 +50,20 @@ export async function requireCoachUser(): Promise<CoachUser> {
   const user = await requireUser();
   if (user.role !== "COACH" || !user.coachProfile) redirect("/dashboard");
   return { ...user, coachProfile: user.coachProfile };
+}
+
+/** A signed-in venue — `venueProfile` is guaranteed present (the API creates it on the venue's first authenticated request). */
+export type VenueUser = CurrentUser & { venueProfile: VenueProfile };
+
+/**
+ * Server-only: the signed-in venue, or a redirect — to login when signed
+ * out, to /dashboard when signed in as any other role. Use this in every
+ * venue-only page so role gating stays in one place.
+ */
+export async function requireVenueUser(): Promise<VenueUser> {
+  const user = await requireUser();
+  if (user.role !== "VENUE" || !user.venueProfile) redirect("/dashboard");
+  return { ...user, venueProfile: user.venueProfile };
 }
 
 export type { CurrentUser };

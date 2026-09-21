@@ -15,7 +15,14 @@ interface CoachSignupMetadata {
   certifications?: string[];
 }
 
-const userWithCoachProfile = Prisma.validator<Prisma.UserDefaultArgs>()({
+/** Venue-only signup fields, captured in Supabase's user_metadata alongside full_name/mobile/role. */
+interface VenueSignupMetadata {
+  address?: string;
+  sports_supported?: string[];
+  amenities?: string[];
+}
+
+const userWithProfiles = Prisma.validator<Prisma.UserDefaultArgs>()({
   include: {
     coachProfile: {
       include: {
@@ -30,12 +37,35 @@ const userWithCoachProfile = Prisma.validator<Prisma.UserDefaultArgs>()({
         mediaItems: { orderBy: { sortOrder: "asc" } },
       },
     },
+    venueProfile: {
+      include: {
+        city: true,
+        sportsSupported: {
+          include: {
+            sport: true,
+            facilities: {
+              include: {
+                availability: true,
+                issues: { orderBy: { reportedAt: "desc" } },
+              },
+              orderBy: { sortOrder: "asc" },
+            },
+          },
+          orderBy: { sortOrder: "asc" },
+        },
+        mediaItems: { orderBy: { sortOrder: "asc" } },
+        feedback: { orderBy: { createdAt: "desc" } },
+      },
+    },
+    coachAssistantProfile: {
+      include: {
+        assignments: { include: { coachProfile: true } },
+      },
+    },
   },
 });
 
-export type UserWithCoachProfile = Prisma.UserGetPayload<
-  typeof userWithCoachProfile
->;
+export type UserWithProfiles = Prisma.UserGetPayload<typeof userWithProfiles>;
 
 @Injectable()
 export class UsersService {
@@ -45,20 +75,20 @@ export class UsersService {
   ) {}
 
   async updateMobile(
-    user: UserWithCoachProfile,
+    user: UserWithProfiles,
     mobile: string | null | undefined,
-  ): Promise<UserWithCoachProfile> {
+  ): Promise<UserWithProfiles> {
     return this.prisma.user.update({
       where: { id: user.id },
       data: { mobile: optionalString(mobile) },
-      ...userWithCoachProfile,
+      ...userWithProfiles,
     });
   }
 
-  findBySupabaseId(supabaseId: string): Promise<UserWithCoachProfile | null> {
+  findBySupabaseId(supabaseId: string): Promise<UserWithProfiles | null> {
     return this.prisma.user.findUnique({
       where: { supabaseId },
-      ...userWithCoachProfile,
+      ...userWithProfiles,
     });
   }
 
@@ -66,11 +96,13 @@ export class UsersService {
    * Looks up the app-level User row for a Supabase identity, creating it on
    * first sight (just-in-time provisioning) from the metadata captured at
    * signup — `full_name` / `mobile` / `role` are set via `supabase.auth.signUp`'s
-   * `options.data`.
+   * `options.data`. Coach Assistants don't self-signup (there's no
+   * COACH_ASSISTANT option on the public signup form — an admin grants the
+   * role later), so there's no signup metadata to seed; the profile row is
+   * still created empty here for consistency, the same way every other
+   * role always has one.
    */
-  async getOrCreateUser(
-    supabaseUser: SupabaseUser,
-  ): Promise<UserWithCoachProfile> {
+  async getOrCreateUser(supabaseUser: SupabaseUser): Promise<UserWithProfiles> {
     const existing = await this.findBySupabaseId(supabaseUser.id);
     const user = existing ?? (await this.createUser(supabaseUser));
 
@@ -81,12 +113,23 @@ export class UsersService {
       );
     }
 
+    if (user.role === "VENUE" && !user.venueProfile) {
+      return this.createVenueProfile(
+        user.id,
+        supabaseUser.user_metadata as VenueSignupMetadata,
+      );
+    }
+
+    if (user.role === "COACH_ASSISTANT" && !user.coachAssistantProfile) {
+      return this.createCoachAssistantProfile(user.id);
+    }
+
     return user;
   }
 
   private async createUser(
     supabaseUser: SupabaseUser,
-  ): Promise<UserWithCoachProfile> {
+  ): Promise<UserWithProfiles> {
     const metadata = supabaseUser.user_metadata as {
       full_name?: string;
       mobile?: string;
@@ -101,7 +144,7 @@ export class UsersService {
         mobile: metadata.mobile || null,
         role: metadata.role ?? "ATHLETE",
       },
-      ...userWithCoachProfile,
+      ...userWithProfiles,
     });
   }
 
@@ -120,7 +163,7 @@ export class UsersService {
   private async createCoachProfile(
     userId: string,
     metadata: CoachSignupMetadata,
-  ): Promise<UserWithCoachProfile> {
+  ): Promise<UserWithProfiles> {
     const profile = await this.prisma.coachProfile.create({
       data: {
         userId,
@@ -154,7 +197,10 @@ export class UsersService {
     }
 
     const certifications = (metadata.certifications ?? [])
-      .filter((title): title is string => typeof title === "string" && title.trim().length > 0)
+      .filter(
+        (title): title is string =>
+          typeof title === "string" && title.trim().length > 0,
+      )
       .map((title) => title.trim());
     if (certifications.length > 0) {
       await this.prisma.coachCertification.createMany({
@@ -168,7 +214,76 @@ export class UsersService {
 
     return this.prisma.user.findUniqueOrThrow({
       where: { id: userId },
-      ...userWithCoachProfile,
+      ...userWithProfiles,
+    });
+  }
+
+  /**
+   * Venues always have a VenueProfile row, even a completely empty one —
+   * same reasoning as createCoachProfile. The signup form's address is a
+   * single free-text field, so it seeds addressStreet only; the
+   * catalog-linked cityId (for structured search) and the rest of the
+   * structured address are left for a future profile-editing page, exactly
+   * like CoachProfile.primaryAddressCity vs. cityId today. sportsSupported
+   * is matched best-effort by name against the active Sport catalog — a
+   * typo or unrecognized sport just doesn't get linked, same
+   * fail-soft philosophy as createCoachProfile's certifications.
+   */
+  private async createVenueProfile(
+    userId: string,
+    metadata: VenueSignupMetadata,
+  ): Promise<UserWithProfiles> {
+    const profile = await this.prisma.venueProfile.create({
+      data: {
+        userId,
+        addressStreet: optionalString(metadata.address),
+        amenities: (metadata.amenities ?? [])
+          .filter(
+            (item): item is string =>
+              typeof item === "string" && item.trim().length > 0,
+          )
+          .map((item) => item.trim()),
+      },
+    });
+
+    const requestedSports = (metadata.sports_supported ?? [])
+      .filter(
+        (name): name is string =>
+          typeof name === "string" && name.trim().length > 0,
+      )
+      .map((name) => name.trim().toLowerCase());
+
+    if (requestedSports.length > 0) {
+      const activeSports = await this.catalog.listSports();
+      const matchedSports = activeSports.filter((sport) =>
+        requestedSports.includes(sport.name.toLowerCase()),
+      );
+
+      if (matchedSports.length > 0) {
+        await this.prisma.venueSport.createMany({
+          data: matchedSports.map((sport) => ({
+            venueProfileId: profile.id,
+            sportId: sport.id,
+          })),
+        });
+      }
+    }
+
+    return this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+      ...userWithProfiles,
+    });
+  }
+
+  /** No signup metadata to seed — see the note on getOrCreateUser. Which coach(es) this assistant works under is set later via CoachAssistantAssignment, through the admin page. */
+  private async createCoachAssistantProfile(
+    userId: string,
+  ): Promise<UserWithProfiles> {
+    await this.prisma.coachAssistantProfile.create({ data: { userId } });
+
+    return this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+      ...userWithProfiles,
     });
   }
 }

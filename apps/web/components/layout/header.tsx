@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Building2,
   CalendarClock,
   ChevronDown,
   LogOut,
@@ -46,6 +47,16 @@ const coachNavItems = [
   { label: "My Profile", href: "/dashboard/profile", icon: UserRound },
   { label: "My Sessions", href: "/dashboard/sessions", icon: CalendarClock },
 ];
+
+const venueNavItems = [
+  { label: "My Profile", href: "/dashboard/profile", icon: UserRound },
+  { label: "Manage Facilities/Amenities", href: "/dashboard/facilities", icon: Building2 },
+];
+
+const navItemsByRole: Record<string, typeof coachNavItems> = {
+  COACH: coachNavItems,
+  VENUE: venueNavItems,
+};
 
 /**
  * One sport/city dropdown for the header's coach search. Shared by the
@@ -117,10 +128,14 @@ export function Header() {
     const query = params.toString();
     return query ? `/coaches?${query}` : "/coaches";
   })();
+  const navItems = (metadata?.role && navItemsByRole[metadata.role]) || [];
+  const hasMultipleNavItems = navItems.length > 1;
+  const singleNavItem = navItems.length === 1 ? navItems[0] : null;
+  const SingleNavIcon = singleNavItem?.icon;
   // Picks the most specific (longest) matching href, not just the first
   // match in declaration order — "/dashboard" is a prefix of every other
-  // coach route, so a naive first-match would always resolve to "Dashboard".
-  const currentNavItem = coachNavItems.reduce<(typeof coachNavItems)[number] | undefined>(
+  // nav route, so a naive first-match would always resolve to the first item.
+  const currentNavItem = navItems.reduce<(typeof navItems)[number] | undefined>(
     (best, item) => {
       const matches = pathname === item.href || pathname.startsWith(`${item.href}/`);
       if (!matches) return best;
@@ -128,7 +143,7 @@ export function Header() {
       return best;
     },
     undefined
-  ) ?? coachNavItems[0];
+  ) ?? navItems[0];
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
@@ -188,14 +203,14 @@ export function Header() {
                 <span className="text-sm text-muted-foreground">
                   Welcome, <span className="font-medium text-foreground">{displayName}</span>
                 </span>
-                {isCoach && (
+                {hasMultipleNavItems && currentNavItem && (
                   <DropdownMenu>
                     <DropdownMenuTrigger className="inline-flex items-center gap-1.5 text-sm font-semibold text-foreground transition-colors hover:text-foreground/80">
                       {currentNavItem.label}
                       <ChevronDown className="size-4" />
                     </DropdownMenuTrigger>
                     <DropdownMenuContent>
-                      {coachNavItems.map((item) => (
+                      {navItems.map((item) => (
                         <DropdownMenuLinkItem key={item.href} render={<Link href={item.href} />}>
                           <item.icon className="size-4" />
                           {item.label}
@@ -203,6 +218,15 @@ export function Header() {
                       ))}
                     </DropdownMenuContent>
                   </DropdownMenu>
+                )}
+                {singleNavItem && SingleNavIcon && (
+                  <Link
+                    href={singleNavItem.href}
+                    className="inline-flex items-center gap-1.5 text-sm font-semibold text-foreground transition-colors hover:text-foreground/80"
+                  >
+                    <SingleNavIcon className="size-4" />
+                    {singleNavItem.label}
+                  </Link>
                 )}
                 <button
                   type="button"
@@ -316,21 +340,20 @@ export function Header() {
               <p className="text-sm text-muted-foreground">
                 Welcome, <span className="font-medium text-foreground">{displayName}</span>
               </p>
-              {isCoach &&
-                coachNavItems.map((item) => (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    onClick={() => setMobileOpen(false)}
-                    className={buttonVariants({
-                      variant: "ghost",
-                      className: "w-full justify-start gap-2",
-                    })}
-                  >
-                    <item.icon className="size-4" />
-                    {item.label}
-                  </Link>
-                ))}
+              {navItems.map((item) => (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={() => setMobileOpen(false)}
+                  className={buttonVariants({
+                    variant: "ghost",
+                    className: "w-full justify-start gap-2",
+                  })}
+                >
+                  <item.icon className="size-4" />
+                  {item.label}
+                </Link>
+              ))}
               <button
                 type="button"
                 onClick={handleLogout}

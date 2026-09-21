@@ -19,7 +19,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { SectionCard } from "./section-card";
+import { SectionCard } from "@/features/dashboard/section-card";
 import type { CoachProfile } from "@/lib/api/types";
 
 type Certification = CoachProfile["certifications"][number];

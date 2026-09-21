@@ -1,11 +1,12 @@
 "use client";
 
-import { Dumbbell, Pencil, Plus, Trash2 } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { useDeleteAction, useSaveAction } from "@/hooks/use-save-action";
 import { addSport, deleteSport, updateSport, type SportInput } from "@/lib/api/coach-profile";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { SportIconBadge } from "@/components/sport-icon-badge";
 import {
   Dialog,
   DialogContent,
@@ -22,7 +23,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { SectionCard } from "./section-card";
+import { SectionCard } from "@/features/dashboard/section-card";
 import type { CoachSport, Sport } from "@/lib/api/types";
 
 export function SportsSection({
@@ -65,9 +66,8 @@ export function SportsSection({
         <ul className="space-y-4">
           {sports.map((sport) => (
             <li key={sport.id} className="group flex items-start gap-3">
-              <div className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-full bg-muted">
-                <Dumbbell className="size-4 text-muted-foreground" />
-              </div>
+              <SportIconBadge slug={sport.sport.slug} className="mt-0.5" />
+
               <div className="flex-1 space-y-0.5">
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-2 text-sm font-semibold text-foreground">

@@ -1,13 +1,17 @@
 // Signup/login form configuration: the roles a visitor can join as, and the
 // fields each role's account-creation form shows. Adding a new role to the
 // platform starts here (plus a `Role` enum value in the API's Prisma schema).
+//
+// Coach Assistant is deliberately NOT offered here — it exists at the DB
+// level (Prisma's Role enum) but assistants don't self-signup; they're
+// provisioned by an admin (via an admin page still to be built), not
+// through this public form.
 
 import type { DbRole } from "@/lib/api/types";
 
 export const roles = [
   "Athlete / Member",
   "Coach",
-  "Coach Assistant",
   "Communities & Venues",
 ] as const;
 
@@ -17,7 +21,6 @@ export type Role = (typeof roles)[number];
 export const roleToDbRole: Record<Role, DbRole> = {
   "Athlete / Member": "ATHLETE",
   Coach: "COACH",
-  "Coach Assistant": "COACH_ASSISTANT",
   "Communities & Venues": "VENUE",
 };
 
@@ -37,14 +40,13 @@ export function roleFromQueryParam(param: string | null): Role {
 export const nameFieldByRole: Record<Role, string> = {
   "Athlete / Member": "fullName",
   Coach: "fullName",
-  "Coach Assistant": "fullName",
   "Communities & Venues": "facilityName",
 };
 
 export interface FieldSpec {
   name: string;
   label: string;
-  type: "text" | "email" | "tel" | "number" | "password" | "textarea" | "select";
+  type: "text" | "email" | "tel" | "number" | "password" | "textarea" | "select" | "checkbox";
   placeholder: string;
   optional?: boolean;
   options?: readonly string[];
@@ -70,6 +72,16 @@ export const roleFields: Record<Role, FieldRow[]> = {
     { name: "fullName", label: "Full Name", type: "text", placeholder: "Your full name" },
     { name: "email", label: "Email", type: "email", placeholder: "you@example.com" },
     { name: "mobile", label: "Mobile Number", type: "tel", placeholder: "+91 XXXXX XXXXX", optional: true },
+    // Captured into Supabase user_metadata at signup (see AuthForm's
+    // handleSignupSubmit) — how it's persisted at the DB level (a flag on
+    // User vs. a separate Parent role/table) is still to be decided.
+    {
+      name: "isParent",
+      label: "I'm a parent signing up on behalf of my child",
+      type: "checkbox",
+      placeholder: "",
+      optional: true,
+    },
     { name: "password", label: "Password", type: "password", placeholder: "8+ chars, 1 uppercase, 1 number, 1 symbol" },
   ],
   // Coaching details are captured right here at signup (not a later
@@ -115,12 +127,6 @@ export const roleFields: Record<Role, FieldRow[]> = {
       placeholder: "Your background, achievements and coaching philosophy…",
       optional: true,
     },
-    { name: "password", label: "Password", type: "password", placeholder: "8+ chars, 1 uppercase, 1 number, 1 symbol" },
-  ],
-  "Coach Assistant": [
-    { name: "fullName", label: "Full Name", type: "text", placeholder: "Your full name" },
-    { name: "email", label: "Email", type: "email", placeholder: "you@example.com" },
-    { name: "mobile", label: "Mobile Number", type: "tel", placeholder: "+91 XXXXX XXXXX" },
     { name: "password", label: "Password", type: "password", placeholder: "8+ chars, 1 uppercase, 1 number, 1 symbol" },
   ],
   "Communities & Venues": [

@@ -3,12 +3,13 @@ import { redirect } from "next/navigation";
 import { LogoutButton } from "@/features/dashboard/logout-button";
 import { requireUser } from "@/lib/auth/session";
 
-// Coaches land on My Profile by default — this route only remains as the
-// generic post-login landing spot for roles that don't have a dashboard yet.
+// Coaches and venues land on My Profile by default — this route only
+// remains as the generic post-login landing spot for roles that don't have
+// a dashboard yet.
 export default async function DashboardPage() {
   const user = await requireUser();
 
-  if (user.role === "COACH" && user.coachProfile) {
+  if ((user.role === "COACH" && user.coachProfile) || (user.role === "VENUE" && user.venueProfile)) {
     redirect("/dashboard/profile");
   }
 

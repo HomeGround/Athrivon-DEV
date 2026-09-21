@@ -14,7 +14,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
-import { SectionCard } from "./section-card";
+import { SectionCard } from "@/features/dashboard/section-card";
 
 export function AboutSection({ bio }: { bio: string | null }) {
   const [open, setOpen] = useState(false);

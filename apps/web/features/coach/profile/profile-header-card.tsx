@@ -22,10 +22,17 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { demoRatingSummary, demoStudentsCoachedCount } from "@/mocks/testimonials";
 import { cn, getInitials } from "@/lib/utils";
 import { ContactInfoDialog } from "./contact-info-dialog";
-import type { CoachProfile } from "@/lib/api/types";
+import type { City, CoachProfile } from "@/lib/api/types";
 
 function currentExperience(profile: CoachProfile) {
   const ongoing = profile.experiences.filter((experience) => !experience.endDate);
@@ -40,11 +47,14 @@ export function ProfileHeaderCard({
   fullName,
   email,
   mobile,
+  cityOptions,
 }: {
   profile: CoachProfile;
   fullName: string;
   email: string;
   mobile: string | null;
+  /** The platform's active city catalog, for the header's city picker. */
+  cityOptions: City[];
 }) {
   const [open, setOpen] = useState(false);
   const currentJob = currentExperience(profile);
@@ -63,7 +73,12 @@ export function ProfileHeaderCard({
           <div className="noise-overlay absolute inset-0 bg-gradient-to-br from-primary/30 via-muted to-muted opacity-60" />
         )}
 
-        <EditHeaderDialog profile={profile} open={open} onOpenChange={setOpen}>
+        <EditHeaderDialog
+          profile={profile}
+          cityOptions={cityOptions}
+          open={open}
+          onOpenChange={setOpen}
+        >
           <DialogTrigger
             render={
               <Button
@@ -265,11 +280,13 @@ function ImageUploadField({
 
 function EditHeaderDialog({
   profile,
+  cityOptions,
   open,
   onOpenChange,
   children,
 }: {
   profile: CoachProfile;
+  cityOptions: City[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
   children: React.ReactNode;
@@ -277,6 +294,7 @@ function EditHeaderDialog({
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [coverFile, setCoverFile] = useState<File | null>(null);
   const [headline, setHeadline] = useState(profile.headline ?? "");
+  const [cityId, setCityId] = useState(profile.cityId ?? "");
   const { saving, error, save } = useSaveAction(() => onOpenChange(false));
   const { deletingId, remove } = useDeleteAction("Remove this image?");
 
@@ -286,7 +304,7 @@ function EditHeaderDialog({
       Promise.all([
         avatarFile ? uploadAvatar(avatarFile) : null,
         coverFile ? uploadCoverImage(coverFile) : null,
-        updateProfileHeader({ headline: headline || null }),
+        updateProfileHeader({ headline: headline || null, cityId: cityId || null }),
       ])
     );
   }
@@ -328,6 +346,28 @@ function EditHeaderDialog({
               value={headline}
               onChange={(event) => setHeadline(event.target.value)}
             />
+          </div>
+
+          <div className="space-y-2">
+            <Label>City</Label>
+            <Select
+              value={cityId}
+              onValueChange={(value) => setCityId(value ?? "")}
+              // base-ui's Select.Value shows the raw cityId in the trigger
+              // unless `items` is given to look the label up from.
+              items={cityOptions.map((option) => ({ value: option.id, label: option.name }))}
+            >
+              <SelectTrigger className="h-11 w-full justify-between">
+                <SelectValue placeholder="Select a city" />
+              </SelectTrigger>
+              <SelectContent>
+                {cityOptions.map((option) => (
+                  <SelectItem key={option.id} value={option.id}>
+                    {option.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
           {error && <p className="text-xs font-medium text-destructive">{error}</p>}

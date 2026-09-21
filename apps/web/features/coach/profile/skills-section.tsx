@@ -15,7 +15,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { SectionCard } from "./section-card";
+import { SectionCard } from "@/features/dashboard/section-card";
 
 export function SkillsSection({ skills }: { skills: string[] }) {
   const [open, setOpen] = useState(false);

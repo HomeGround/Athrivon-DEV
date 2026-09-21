@@ -7,7 +7,7 @@ import { CatalogService } from "../catalog/catalog.service";
 import { optionalString } from "../common/optional-string";
 import { PrismaService } from "../prisma/prisma.service";
 import { StorageService } from "../storage/storage.service";
-import type { UserWithCoachProfile } from "../users/users.service";
+import type { UserWithProfiles } from "../users/users.service";
 import type {
   AchievementDto,
   CertificationDto,
@@ -27,12 +27,12 @@ export class CoachProfileService {
     private readonly storage: StorageService,
   ) {}
 
-  private assertCoach(user: UserWithCoachProfile) {
+  private assertCoach(user: UserWithProfiles) {
     if (user.role !== "COACH")
       throw new ForbiddenException("Coach account required");
   }
 
-  private requireCoachProfileId(user: UserWithCoachProfile): string {
+  private requireCoachProfileId(user: UserWithProfiles): string {
     this.assertCoach(user);
     if (!user.coachProfile)
       throw new NotFoundException("Profile not created yet");
@@ -46,7 +46,7 @@ export class CoachProfileService {
   // Only fields present in the request are written — callers (header edit
   // dialog, contact edit dialog) each own a subset of these fields and must
   // not clobber the ones they don't show.
-  async updateHeader(user: UserWithCoachProfile, input: ProfileHeaderDto) {
+  async updateHeader(user: UserWithProfiles, input: ProfileHeaderDto) {
     const profileId = this.requireCoachProfileId(user);
 
     if (input.cityId) {
@@ -68,7 +68,7 @@ export class CoachProfileService {
 
   /** Shared by uploadAvatar/uploadCoverImage — uploads the file, deletes the object it replaces, and writes the new path. */
   private async replaceProfileImage(
-    user: UserWithCoachProfile,
+    user: UserWithProfiles,
     folder: "avatar" | "cover",
     file: Express.Multer.File,
   ) {
@@ -79,7 +79,8 @@ export class CoachProfileService {
         : (user.coachProfile?.coverImagePath ?? null);
 
     const path = await this.storage.uploadFile(file.buffer, {
-      coachProfileId: profileId,
+      profileId,
+      profileType: "coach",
       folder,
       mimetype: file.mimetype,
     });
@@ -94,17 +95,17 @@ export class CoachProfileService {
     return updated;
   }
 
-  uploadAvatar(user: UserWithCoachProfile, file: Express.Multer.File) {
+  uploadAvatar(user: UserWithProfiles, file: Express.Multer.File) {
     return this.replaceProfileImage(user, "avatar", file);
   }
 
-  uploadCoverImage(user: UserWithCoachProfile, file: Express.Multer.File) {
+  uploadCoverImage(user: UserWithProfiles, file: Express.Multer.File) {
     return this.replaceProfileImage(user, "cover", file);
   }
 
   /** Shared by removeAvatar/removeCoverImage — clears the DB path and deletes the GCS object. */
   private async removeProfileImage(
-    user: UserWithCoachProfile,
+    user: UserWithProfiles,
     folder: "avatar" | "cover",
   ) {
     const profileId = this.requireCoachProfileId(user);
@@ -115,28 +116,30 @@ export class CoachProfileService {
 
     const updated = await this.prisma.coachProfile.update({
       where: { id: profileId },
-      data: folder === "avatar" ? { avatarPath: null } : { coverImagePath: null },
+      data:
+        folder === "avatar" ? { avatarPath: null } : { coverImagePath: null },
     });
 
     await this.storage.deleteFile(previousPath);
     return updated;
   }
 
-  removeAvatar(user: UserWithCoachProfile) {
+  removeAvatar(user: UserWithProfiles) {
     return this.removeProfileImage(user, "avatar");
   }
 
-  removeCoverImage(user: UserWithCoachProfile) {
+  removeCoverImage(user: UserWithProfiles) {
     return this.removeProfileImage(user, "cover");
   }
 
   /** Uploads/replaces the coach's resume, keeping the original filename for display. */
-  async uploadResume(user: UserWithCoachProfile, file: Express.Multer.File) {
+  async uploadResume(user: UserWithProfiles, file: Express.Multer.File) {
     const profileId = this.requireCoachProfileId(user);
     const previousPath = user.coachProfile?.resumePath ?? null;
 
     const path = await this.storage.uploadFile(file.buffer, {
-      coachProfileId: profileId,
+      profileId,
+      profileType: "coach",
       folder: "resume",
       mimetype: file.mimetype,
     });
@@ -150,7 +153,7 @@ export class CoachProfileService {
     return updated;
   }
 
-  async removeResume(user: UserWithCoachProfile) {
+  async removeResume(user: UserWithProfiles) {
     const profileId = this.requireCoachProfileId(user);
     const previousPath = user.coachProfile?.resumePath ?? null;
 
@@ -172,7 +175,7 @@ export class CoachProfileService {
   // deleting the primary promotes the next one (by sortOrder) if any remain.
   // ---------------------------------------------------------------------
 
-  async addSport(user: UserWithCoachProfile, input: CoachSportDto) {
+  async addSport(user: UserWithProfiles, input: CoachSportDto) {
     const profileId = this.requireCoachProfileId(user);
     await this.catalog.requireActiveSport(input.sportId);
 
@@ -203,11 +206,7 @@ export class CoachProfileService {
     });
   }
 
-  async updateSport(
-    user: UserWithCoachProfile,
-    id: string,
-    input: CoachSportDto,
-  ) {
+  async updateSport(user: UserWithProfiles, id: string, input: CoachSportDto) {
     const profileId = this.requireCoachProfileId(user);
     const existing = await this.prisma.coachSport.findFirst({
       where: { id, coachProfileId: profileId },
@@ -239,7 +238,7 @@ export class CoachProfileService {
     });
   }
 
-  async deleteSport(user: UserWithCoachProfile, id: string) {
+  async deleteSport(user: UserWithProfiles, id: string) {
     const profileId = this.requireCoachProfileId(user);
     const existing = await this.prisma.coachSport.findFirst({
       where: { id, coachProfileId: profileId },
@@ -264,7 +263,7 @@ export class CoachProfileService {
     });
   }
 
-  async updateBio(user: UserWithCoachProfile, bio: string) {
+  async updateBio(user: UserWithProfiles, bio: string) {
     const profileId = this.requireCoachProfileId(user);
 
     return this.prisma.coachProfile.update({
@@ -273,7 +272,7 @@ export class CoachProfileService {
     });
   }
 
-  async updateAddresses(user: UserWithCoachProfile, input: UpdateAddressesDto) {
+  async updateAddresses(user: UserWithProfiles, input: UpdateAddressesDto) {
     const profileId = this.requireCoachProfileId(user);
 
     return this.prisma.coachProfile.update({
@@ -297,7 +296,7 @@ export class CoachProfileService {
     });
   }
 
-  async updateSkills(user: UserWithCoachProfile, skills: string[]) {
+  async updateSkills(user: UserWithProfiles, skills: string[]) {
     const profileId = this.requireCoachProfileId(user);
 
     const cleaned = Array.from(
@@ -314,7 +313,7 @@ export class CoachProfileService {
   // Experience
   // ---------------------------------------------------------------------
 
-  async addExperience(user: UserWithCoachProfile, input: ExperienceDto) {
+  async addExperience(user: UserWithProfiles, input: ExperienceDto) {
     const profileId = this.requireCoachProfileId(user);
     const sortOrder = await this.prisma.coachExperience.count({
       where: { coachProfileId: profileId },
@@ -335,7 +334,7 @@ export class CoachProfileService {
   }
 
   async updateExperience(
-    user: UserWithCoachProfile,
+    user: UserWithProfiles,
     id: string,
     input: ExperienceDto,
   ) {
@@ -358,7 +357,7 @@ export class CoachProfileService {
     });
   }
 
-  async deleteExperience(user: UserWithCoachProfile, id: string) {
+  async deleteExperience(user: UserWithProfiles, id: string) {
     const profileId = this.requireCoachProfileId(user);
     await this.prisma.coachExperience.deleteMany({
       where: { id, coachProfileId: profileId },
@@ -369,7 +368,7 @@ export class CoachProfileService {
   // Certifications
   // ---------------------------------------------------------------------
 
-  async addCertification(user: UserWithCoachProfile, input: CertificationDto) {
+  async addCertification(user: UserWithProfiles, input: CertificationDto) {
     const profileId = this.requireCoachProfileId(user);
     const sortOrder = await this.prisma.coachCertification.count({
       where: { coachProfileId: profileId },
@@ -388,7 +387,7 @@ export class CoachProfileService {
   }
 
   async updateCertification(
-    user: UserWithCoachProfile,
+    user: UserWithProfiles,
     id: string,
     input: CertificationDto,
   ) {
@@ -409,7 +408,7 @@ export class CoachProfileService {
     });
   }
 
-  async deleteCertification(user: UserWithCoachProfile, id: string) {
+  async deleteCertification(user: UserWithProfiles, id: string) {
     const profileId = this.requireCoachProfileId(user);
     await this.prisma.coachCertification.deleteMany({
       where: { id, coachProfileId: profileId },
@@ -420,7 +419,7 @@ export class CoachProfileService {
   // Achievements
   // ---------------------------------------------------------------------
 
-  async addAchievement(user: UserWithCoachProfile, input: AchievementDto) {
+  async addAchievement(user: UserWithProfiles, input: AchievementDto) {
     const profileId = this.requireCoachProfileId(user);
     const sortOrder = await this.prisma.coachAchievement.count({
       where: { coachProfileId: profileId },
@@ -438,7 +437,7 @@ export class CoachProfileService {
   }
 
   async updateAchievement(
-    user: UserWithCoachProfile,
+    user: UserWithProfiles,
     id: string,
     input: AchievementDto,
   ) {
@@ -458,7 +457,7 @@ export class CoachProfileService {
     });
   }
 
-  async deleteAchievement(user: UserWithCoachProfile, id: string) {
+  async deleteAchievement(user: UserWithProfiles, id: string) {
     const profileId = this.requireCoachProfileId(user);
     await this.prisma.coachAchievement.deleteMany({
       where: { id, coachProfileId: profileId },
@@ -470,7 +469,7 @@ export class CoachProfileService {
   // ---------------------------------------------------------------------
 
   async uploadMediaItem(
-    user: UserWithCoachProfile,
+    user: UserWithProfiles,
     input: UploadMediaDto,
     file: Express.Multer.File,
   ) {
@@ -480,7 +479,8 @@ export class CoachProfileService {
     });
 
     const path = await this.storage.uploadFile(file.buffer, {
-      coachProfileId: profileId,
+      profileId,
+      profileType: "coach",
       folder: "media",
       mimetype: file.mimetype,
     });
@@ -497,7 +497,7 @@ export class CoachProfileService {
   }
 
   async updateMediaCaption(
-    user: UserWithCoachProfile,
+    user: UserWithProfiles,
     id: string,
     input: UpdateMediaCaptionDto,
   ) {
@@ -513,7 +513,7 @@ export class CoachProfileService {
     });
   }
 
-  async deleteMediaItem(user: UserWithCoachProfile, id: string) {
+  async deleteMediaItem(user: UserWithProfiles, id: string) {
     const profileId = this.requireCoachProfileId(user);
     const existing = await this.prisma.coachMediaItem.findFirst({
       where: { id, coachProfileId: profileId },

@@ -64,3 +64,63 @@ export function useDeleteAction(confirmMessage: string): DeleteAction {
 
   return { deletingId, remove };
 }
+
+export interface ConfirmDeleteAction {
+  /** The id currently being deleted, or null — disable that row's button. */
+  deletingId: string | null;
+  /** Opens the confirmation dialog for this id/action, instead of window.confirm. */
+  requestDelete: (id: string, action: () => Promise<unknown>) => void;
+  /** Spread onto a <ConfirmDialog> to wire it up — title/description come from the hook call. */
+  dialogProps: {
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+    title: string;
+    description?: string;
+    onConfirm: () => void;
+    confirming: boolean;
+  };
+}
+
+/** Same delete-with-confirmation flow as useDeleteAction, but confirming via an in-app <ConfirmDialog> instead of window.confirm. */
+export function useConfirmDeleteAction(title: string, description?: string): ConfirmDeleteAction {
+  const router = useRouter();
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+  const [pendingId, setPendingId] = useState<string | null>(null);
+  const [pendingAction, setPendingAction] = useState<(() => Promise<unknown>) | null>(null);
+
+  function requestDelete(id: string, action: () => Promise<unknown>) {
+    setPendingId(id);
+    setPendingAction(() => action);
+    setOpen(true);
+  }
+
+  function onOpenChange(next: boolean) {
+    setOpen(next);
+    if (!next) {
+      setPendingId(null);
+      setPendingAction(null);
+    }
+  }
+
+  async function onConfirm() {
+    if (!pendingAction || pendingId === null) return;
+    const id = pendingId;
+    setOpen(false);
+    setDeletingId(id);
+    try {
+      await pendingAction();
+      router.refresh();
+    } finally {
+      setDeletingId(null);
+      setPendingId(null);
+      setPendingAction(null);
+    }
+  }
+
+  return {
+    deletingId,
+    requestDelete,
+    dialogProps: { open, onOpenChange, title, description, onConfirm, confirming: deletingId !== null },
+  };
+}

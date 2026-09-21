@@ -185,6 +185,9 @@ export function AuthForm() {
           full_name: fullName,
           mobile,
           role: roleToDbRole[role],
+          ...(role === "Athlete / Member" && {
+            is_parent: formValues.isParent === "true",
+          }),
           ...(role === "Coach" && {
             primary_sport_id: formValues.primarySportId,
             experience_years: Number(formValues.experienceYears),
@@ -195,6 +198,17 @@ export function AuthForm() {
               .map((item) => item.trim())
               .filter(Boolean),
             bio: formValues.bio || undefined,
+          }),
+          ...(role === "Communities & Venues" && {
+            address: formValues.address,
+            sports_supported: (formValues.sportsSupported ?? "")
+              .split(",")
+              .map((item) => item.trim())
+              .filter(Boolean),
+            amenities: (formValues.amenities ?? "")
+              .split(",")
+              .map((item) => item.trim())
+              .filter(Boolean),
           }),
         },
       },
@@ -583,6 +597,21 @@ function AuthField({
   const isPassword = field.type === "password";
   const required = !field.optional;
   const numberLimits = NUMBER_FIELD_LIMITS[field.name];
+
+  if (field.type === "checkbox") {
+    return (
+      <label className="flex items-center gap-2 text-sm text-foreground">
+        <input
+          type="checkbox"
+          id={field.name}
+          checked={value === "true"}
+          onChange={(event) => onChange?.(event.target.checked ? "true" : "false")}
+          className="size-4 shrink-0 rounded-sm border border-input"
+        />
+        {field.label}
+      </label>
+    );
+  }
 
   return (
     <div className="space-y-2">

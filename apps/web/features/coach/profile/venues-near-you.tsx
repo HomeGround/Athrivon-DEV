@@ -3,7 +3,7 @@
 import { Building2 } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { demoVenues } from "@/mocks/venues";
-import { SectionCard } from "./section-card";
+import { SectionCard } from "@/features/dashboard/section-card";
 
 export function VenuesNearYou() {
   return (

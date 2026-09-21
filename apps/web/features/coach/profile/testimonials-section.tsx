@@ -1,6 +1,6 @@
 import { TestimonialsMarquee } from "@/features/coach/profile/testimonials-marquee";
 import { demoTestimonials } from "@/mocks/testimonials";
-import { SectionCard } from "./section-card";
+import { SectionCard } from "@/features/dashboard/section-card";
 
 export function TestimonialsSection() {
   return (

@@ -114,6 +114,110 @@ export interface CoachProfile {
   updatedAt: string;
 }
 
+export type AmenityCondition = "GOOD" | "FAIR" | "POOR" | "UNDER_MAINTENANCE";
+
+export type Weekday =
+  | "MONDAY"
+  | "TUESDAY"
+  | "WEDNESDAY"
+  | "THURSDAY"
+  | "FRIDAY"
+  | "SATURDAY"
+  | "SUNDAY";
+
+export interface VenueSportAvailability {
+  id: string;
+  venueFacilityId: string;
+  weekday: Weekday;
+  openTime: string | null;
+  closeTime: string | null;
+  isClosed: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type IssueStatus = "OPEN" | "IN_PROGRESS" | "RESOLVED";
+
+export interface VenueSportIssue {
+  id: string;
+  venueFacilityId: string;
+  reportedById: string | null;
+  description: string;
+  status: IssueStatus;
+  reportedAt: string;
+  resolvedAt: string | null;
+}
+
+/** One physical instance of a sport under a venue (a court, a lane, a table, ...) — its own location, condition, weekly hours, and issue log. */
+export interface VenueSportFacility {
+  id: string;
+  venueSportId: string;
+  label: string;
+  locationLabel: string | null;
+  condition: AmenityCondition;
+  sortOrder: number;
+  availability: VenueSportAvailability[];
+  issues: VenueSportIssue[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface VenueSport {
+  id: string;
+  venueProfileId: string;
+  sportId: string;
+  sport: Sport;
+  rentPerHour: number | null;
+  sortOrder: number;
+  facilities: VenueSportFacility[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface VenueFeedback {
+  id: string;
+  venueProfileId: string;
+  userId: string;
+  rating: number;
+  comment: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type VenueMediaType = "IMAGE" | "VIDEO";
+
+export interface VenueMediaItem {
+  id: string;
+  venueProfileId: string;
+  url: string;
+  type: VenueMediaType;
+  caption: string | null;
+  sortOrder: number;
+  createdAt: string;
+}
+
+export interface VenueProfile {
+  id: string;
+  userId: string;
+  logoUrl: string | null;
+  coverImageUrl: string | null;
+  description: string | null;
+  cityId: string | null;
+  city: City | null;
+  addressStreet: string | null;
+  addressLocality: string | null;
+  addressCity: string | null;
+  addressState: string | null;
+  addressCountry: string | null;
+  addressZipcode: string | null;
+  sportsSupported: VenueSport[];
+  amenities: string[];
+  mediaItems: VenueMediaItem[];
+  feedback: VenueFeedback[];
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface CurrentUser {
   id: string;
   supabaseId: string;
@@ -124,4 +228,5 @@ export interface CurrentUser {
   createdAt: string;
   updatedAt: string;
   coachProfile: CoachProfile | null;
+  venueProfile: VenueProfile | null;
 }

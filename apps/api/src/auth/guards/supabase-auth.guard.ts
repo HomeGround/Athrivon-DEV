@@ -6,9 +6,9 @@ import {
 } from "@nestjs/common";
 import type { Request } from "express";
 import { AuthService } from "../auth.service";
-import type { UserWithCoachProfile } from "../../users/users.service";
+import type { UserWithProfiles } from "../../users/users.service";
 
-export type AuthenticatedRequest = Request & { user: UserWithCoachProfile };
+export type AuthenticatedRequest = Request & { user: UserWithProfiles };
 
 function extractBearerToken(request: Request): string | null {
   const header = request.headers.authorization;

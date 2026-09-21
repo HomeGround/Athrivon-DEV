@@ -1,17 +1,45 @@
+import { redirect } from "next/navigation";
 import { CoachPortfolio } from "@/features/coach/profile/coach-portfolio";
-import { fetchSports } from "@/lib/api/catalog";
-import { requireCoachUser } from "@/lib/auth/session";
+import { VenuePortfolio } from "@/features/venue/profile/venue-portfolio";
+import { fetchCities, fetchSports } from "@/lib/api/catalog";
+import { requireUser } from "@/lib/auth/session";
 
-export default async function CoachProfilePage() {
-  const [user, sportOptions] = await Promise.all([requireCoachUser(), fetchSports()]);
+// One route serves every role's profile page — branching here (rather than
+// calling requireCoachUser()/requireVenueUser(), which each independently
+// fetch+redirect) avoids double-fetching the current user just to figure
+// out which portfolio to render.
+export default async function ProfilePage() {
+  const [user, sportOptions, cityOptions] = await Promise.all([
+    requireUser(),
+    fetchSports(),
+    fetchCities(),
+  ]);
 
-  return (
-    <CoachPortfolio
-      profile={user.coachProfile}
-      fullName={user.fullName}
-      email={user.email}
-      mobile={user.mobile}
-      sportOptions={sportOptions}
-    />
-  );
+  if (user.role === "COACH" && user.coachProfile) {
+    return (
+      <CoachPortfolio
+        profile={user.coachProfile}
+        fullName={user.fullName}
+        email={user.email}
+        mobile={user.mobile}
+        sportOptions={sportOptions}
+        cityOptions={cityOptions}
+      />
+    );
+  }
+
+  if (user.role === "VENUE" && user.venueProfile) {
+    return (
+      <VenuePortfolio
+        profile={user.venueProfile}
+        fullName={user.fullName}
+        email={user.email}
+        mobile={user.mobile}
+        sportOptions={sportOptions}
+        cityOptions={cityOptions}
+      />
+    );
+  }
+
+  redirect("/dashboard");
 }
