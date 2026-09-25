@@ -1,10 +1,13 @@
 import { Suspense } from "react";
 import { CoachDirectory } from "@/features/coaches/coach-directory";
+import { fetchCities, fetchSports } from "@/lib/api/catalog";
 
-export default function CoachesPage() {
+export default async function CoachesPage() {
+  const [sportOptions, cityOptions] = await Promise.all([fetchSports(), fetchCities()]);
+
   return (
     <Suspense>
-      <CoachDirectory />
+      <CoachDirectory sportOptions={sportOptions} cityOptions={cityOptions} />
     </Suspense>
   );
 }

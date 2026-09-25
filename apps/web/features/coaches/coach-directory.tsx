@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "motion/react";
-import { ArrowLeft, Award, BadgeCheck, Building2, IndianRupee, MapPin, Search, Star, Trophy } from "lucide-react";
+import { ArrowLeft, Award, BadgeCheck, Building2, Home, IndianRupee, MapPin, Search, Star, Trophy } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
@@ -15,9 +15,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { cityOptions, sportOptions } from "@/lib/constants";
+import { facilitiesByNeighborhood, neighborhoodsByCity, type CityOption } from "@/lib/constants";
 import { cn, getInitials } from "@/lib/utils";
-import { facilityNames, getFacilitiesForCoach } from "@/mocks/coach-facilities";
+import type { City, Sport } from "@/lib/api/types";
 import { demoCoachListings, type DemoCoachListing } from "@/mocks/coaches";
 import { badgeStyle } from "./coach-badge";
 
@@ -32,22 +32,59 @@ type SortOption = (typeof sortOptions)[number];
 
 const ALL_SPORTS = "All Sports";
 const ALL_CITIES = "All Cities";
+const ALL_NEIGHBORHOODS = "All Neighborhoods";
 const ALL_FACILITIES = "Any Facility";
 
-export function CoachDirectory() {
+export function CoachDirectory({
+  sportOptions,
+  cityOptions,
+}: {
+  sportOptions: Sport[];
+  cityOptions: City[];
+}) {
   const searchParams = useSearchParams();
   const sportParam = searchParams.get("sport");
   const initialSport =
-    sportParam && (sportOptions as readonly string[]).includes(sportParam) ? sportParam : ALL_SPORTS;
+    sportParam && sportOptions.some((option) => option.name === sportParam) ? sportParam : ALL_SPORTS;
   const cityParam = searchParams.get("city");
   const initialCity =
-    cityParam && (cityOptions as readonly string[]).includes(cityParam) ? cityParam : ALL_CITIES;
+    cityParam && cityOptions.some((option) => option.name === cityParam) ? cityParam : ALL_CITIES;
 
   const [query, setQuery] = useState("");
   const [sport, setSport] = useState<string>(initialSport);
   const [city, setCity] = useState<string>(initialCity);
+  const [neighborhood, setNeighborhood] = useState<string>(ALL_NEIGHBORHOODS);
   const [facility, setFacility] = useState<string>(ALL_FACILITIES);
   const [sort, setSort] = useState<SortOption>("Recommended");
+
+  // Each filter unlocks the next: neighborhood needs a sport + city first
+  // (its option list is scoped to the selected city), and facility needs a
+  // neighborhood on top of that (its option list is scoped to it in turn).
+  const neighborhoodEnabled = sport !== ALL_SPORTS && city !== ALL_CITIES;
+  const neighborhoodOptions = neighborhoodEnabled
+    ? neighborhoodsByCity[city as CityOption] ?? []
+    : [];
+  const facilityEnabled = neighborhoodEnabled && neighborhood !== ALL_NEIGHBORHOODS;
+  const facilityOptions = facilityEnabled
+    ? facilitiesByNeighborhood[neighborhood] ?? []
+    : [];
+
+  function handleSportChange(value: string) {
+    setSport(value ?? ALL_SPORTS);
+    setNeighborhood(ALL_NEIGHBORHOODS);
+    setFacility(ALL_FACILITIES);
+  }
+
+  function handleCityChange(value: string) {
+    setCity(value ?? ALL_CITIES);
+    setNeighborhood(ALL_NEIGHBORHOODS);
+    setFacility(ALL_FACILITIES);
+  }
+
+  function handleNeighborhoodChange(value: string) {
+    setNeighborhood(value ?? ALL_NEIGHBORHOODS);
+    setFacility(ALL_FACILITIES);
+  }
 
   const coaches = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -60,10 +97,18 @@ export function CoachDirectory() {
         coach.city.toLowerCase().includes(needle);
       const matchesSport = sport === ALL_SPORTS || coach.sport === sport;
       const matchesCity = city === ALL_CITIES || coach.city === city;
+      const matchesNeighborhood =
+        sport === ALL_SPORTS ||
+        city === ALL_CITIES ||
+        neighborhood === ALL_NEIGHBORHOODS ||
+        coach.neighborhood === neighborhood;
       const matchesFacility =
+        sport === ALL_SPORTS ||
+        city === ALL_CITIES ||
+        neighborhood === ALL_NEIGHBORHOODS ||
         facility === ALL_FACILITIES ||
-        getFacilitiesForCoach(coach).some((entry) => entry.name === facility);
-      return matchesQuery && matchesSport && matchesCity && matchesFacility;
+        coach.facility === facility;
+      return matchesQuery && matchesSport && matchesCity && matchesNeighborhood && matchesFacility;
     });
 
     if (sort === "Highest rated") {
@@ -79,13 +124,14 @@ export function CoachDirectory() {
       return [...filtered].sort((a, b) => b.pricePerSession - a.pricePerSession);
     }
     return filtered;
-  }, [query, sport, city, facility, sort]);
+  }, [query, sport, city, neighborhood, facility, sort]);
 
   const isFiltered =
     query.trim().length > 0 ||
     sport !== ALL_SPORTS ||
     city !== ALL_CITIES ||
-    facility !== ALL_FACILITIES;
+    (neighborhoodEnabled && neighborhood !== ALL_NEIGHBORHOODS) ||
+    (facilityEnabled && facility !== ALL_FACILITIES);
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-10 px-4 pb-20 pt-28 xl:max-w-[1320px]">
@@ -118,7 +164,7 @@ export function CoachDirectory() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Select value={sport} onValueChange={(value) => setSport(value ?? ALL_SPORTS)}>
+          <Select value={sport} onValueChange={(value) => handleSportChange(value ?? ALL_SPORTS)}>
             <SelectTrigger className="h-9 gap-1.5 rounded-2xl border-foreground/10 bg-foreground/5 px-5 text-sm font-semibold text-muted-foreground hover:border-foreground/20 hover:text-foreground">
               <Star className="size-4" />
               <SelectValue placeholder={ALL_SPORTS} />
@@ -126,14 +172,14 @@ export function CoachDirectory() {
             <SelectContent>
               <SelectItem value={ALL_SPORTS}>{ALL_SPORTS}</SelectItem>
               {sportOptions.map((option) => (
-                <SelectItem key={option} value={option}>
-                  {option}
+                <SelectItem key={option.id} value={option.name}>
+                  {option.name}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
 
-          <Select value={city} onValueChange={(value) => setCity(value ?? ALL_CITIES)}>
+          <Select value={city} onValueChange={(value) => handleCityChange(value ?? ALL_CITIES)}>
             <SelectTrigger className="h-9 gap-1.5 rounded-2xl border-foreground/10 bg-foreground/5 px-5 text-sm font-semibold text-muted-foreground hover:border-foreground/20 hover:text-foreground">
               <MapPin className="size-4" />
               <SelectValue placeholder={ALL_CITIES} />
@@ -141,6 +187,32 @@ export function CoachDirectory() {
             <SelectContent>
               <SelectItem value={ALL_CITIES}>{ALL_CITIES}</SelectItem>
               {cityOptions.map((option) => (
+                <SelectItem key={option.id} value={option.name}>
+                  {option.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          <Select
+            value={neighborhood}
+            onValueChange={(value) => handleNeighborhoodChange(value ?? ALL_NEIGHBORHOODS)}
+            disabled={!neighborhoodEnabled}
+          >
+            <SelectTrigger
+              className="h-9 gap-1.5 rounded-2xl border-foreground/10 bg-foreground/5 px-5 text-sm font-semibold text-muted-foreground hover:border-foreground/20 hover:text-foreground"
+              title={
+                neighborhoodEnabled
+                  ? undefined
+                  : "Select a sport and a city to filter by neighborhood"
+              }
+            >
+              <Home className="size-4" />
+              <SelectValue placeholder={ALL_NEIGHBORHOODS} />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL_NEIGHBORHOODS}>{ALL_NEIGHBORHOODS}</SelectItem>
+              {neighborhoodOptions.map((option) => (
                 <SelectItem key={option} value={option}>
                   {option}
                 </SelectItem>
@@ -148,14 +220,25 @@ export function CoachDirectory() {
             </SelectContent>
           </Select>
 
-          <Select value={facility} onValueChange={(value) => setFacility(value ?? ALL_FACILITIES)}>
-            <SelectTrigger className="h-9 gap-1.5 rounded-2xl border-foreground/10 bg-foreground/5 px-5 text-sm font-semibold text-muted-foreground hover:border-foreground/20 hover:text-foreground">
+          <Select
+            value={facility}
+            onValueChange={(value) => setFacility(value ?? ALL_FACILITIES)}
+            disabled={!facilityEnabled}
+          >
+            <SelectTrigger
+              className="h-9 gap-1.5 rounded-2xl border-foreground/10 bg-foreground/5 px-5 text-sm font-semibold text-muted-foreground hover:border-foreground/20 hover:text-foreground"
+              title={
+                facilityEnabled
+                  ? undefined
+                  : "Select a sport, city, and neighborhood to filter by facility"
+              }
+            >
               <Building2 className="size-4" />
               <SelectValue placeholder={ALL_FACILITIES} />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value={ALL_FACILITIES}>{ALL_FACILITIES}</SelectItem>
-              {facilityNames.map((option) => (
+              {facilityOptions.map((option) => (
                 <SelectItem key={option} value={option}>
                   {option}
                 </SelectItem>
