@@ -372,11 +372,11 @@ function CoachCard({ coach, rank }: { coach: DemoCoachListing; rank: number }) {
         </div>
 
         <Link
-          href={`/coach-availability?coachId=${coach.id}`}
+          href={`/coach-profile?coachId=${coach.id}`}
           className={buttonVariants({ className: "w-full justify-center gap-2 rounded-xl" })}
         >
           <Search className="size-4" />
-          Check Availability
+          Know Your Coach
         </Link>
       </div>
     </motion.div>
