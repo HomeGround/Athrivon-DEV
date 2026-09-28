@@ -18,6 +18,7 @@ const footerLinks: FooterSection[] = [
 		links: [
 			{ title: 'Find a Coach', href: '/coaches' },
 			{ title: 'Program Enquiry', href: '/enquiry' },
+			{ title: 'Download App', href: '/download' },
 		],
 	},
 	{
