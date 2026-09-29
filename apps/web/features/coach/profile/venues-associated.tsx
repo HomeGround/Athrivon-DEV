@@ -5,11 +5,10 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { demoVenues } from "@/mocks/venues";
 import { SectionCard } from "@/features/dashboard/section-card";
 
-export function VenuesNearYou() {
+export function VenuesAssociated() {
   return (
     <SectionCard
-      title="Venues Near You"
-      subtitle="Suggested for you"
+      title="Venues Associated"
       className="lg:min-h-0 lg:flex-1"
       contentClassName="flex flex-col lg:min-h-0 lg:flex-1"
     >
@@ -23,9 +22,7 @@ export function VenuesNearYou() {
             </Avatar>
             <div className="flex-1 space-y-1">
               <p className="text-sm font-semibold text-foreground">{venue.name}</p>
-              <p className="text-xs text-muted-foreground">
-                {venue.location} · {venue.distanceKm} km away
-              </p>
+              <p className="text-xs text-muted-foreground">{venue.location}</p>
               <p className="text-xs text-muted-foreground">{venue.facilities.join(", ")}</p>
             </div>
           </li>

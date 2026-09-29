@@ -110,7 +110,7 @@ export function Header() {
   // filters, so the header's search sub-bar (and its scrolled pill) would
   // just be a redundant, non-functional copy there — hide it on that route.
   const isCoachesPage = pathname === "/coaches";
-  const user = useAuthUser();
+  const { user, loading: authLoading } = useAuthUser();
   const metadata = user?.user_metadata as { full_name?: string; role?: string } | undefined;
   const displayName = metadata?.full_name ?? user?.email;
   // The CTA reflects the signed-in user's role, not which page rendered the
@@ -118,6 +118,14 @@ export function Header() {
   // including the landing page, not just on their dashboard.
   const isCoach = metadata?.role === "COACH";
   const ctaLabel = isCoach ? "Find Venues" : "Find Coaches";
+  // A logged-in coach has no use for the header's search bar anywhere in the
+  // app (it's an athlete/venue-facing "find a coach/venue" tool, not
+  // something a coach needs on their own dashboard or the landing pages) —
+  // hide it for the whole session, not just on /coaches. Also hide it while
+  // the session is still loading: `isCoach` reads as false until then, so
+  // without this a coach would see the bar flash on before disappearing on
+  // every navigation/hard refresh.
+  const hideSearchBar = isCoachesPage || isCoach || authLoading;
   // Carry the header's sport/city selection through to the Elite Coaches
   // page as query params so it opens pre-filtered (see CoachDirectory).
   const ctaHref = (() => {
@@ -178,7 +186,7 @@ export function Header() {
             </span>
           </Link>
 
-          {scrolled && !isCoachesPage && (
+          {scrolled && !hideSearchBar && (
             <button
               type="button"
               onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
@@ -263,7 +271,7 @@ export function Header() {
         </div>
 
         <AnimatePresence initial={false}>
-          {!scrolled && !isCoachesPage && (
+          {!scrolled && !hideSearchBar && (
             <motion.div
               key="filters"
               initial={{ height: 0, opacity: 0 }}
@@ -303,7 +311,7 @@ export function Header() {
 
       {mobileOpen && (
         <div className="space-y-3 border-t border-border px-4 py-4 md:hidden">
-          {!isCoachesPage && (
+          {!hideSearchBar && (
             <>
               <HeaderFilterSelect
                 icon={Star}

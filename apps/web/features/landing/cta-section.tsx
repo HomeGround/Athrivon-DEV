@@ -66,7 +66,7 @@ const marqueeItems = [
 
 export function CTASection() {
   const marqueeRef = useRef<HTMLDivElement>(null);
-  const user = useAuthUser();
+  const { user } = useAuthUser();
   const ctaHref = user ? "/dashboard" : "/sign-up";
 
   useEffect(() => {

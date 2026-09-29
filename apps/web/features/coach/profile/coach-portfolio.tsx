@@ -7,19 +7,22 @@ import { CertificationsSection } from "./certifications-section";
 import { ExperienceSection } from "./experience-section";
 import { MediaGallerySection } from "./media-gallery-section";
 import { ProfileHeaderCard } from "./profile-header-card";
+import { ProgramsAssociated } from "./programs-associated";
 import { ResumeSection } from "./resume-section";
 import { SkillsSection } from "./skills-section";
 import { SportsSection } from "./sports-section";
 import { TestimonialsSection } from "./testimonials-section";
 import type { City, CoachProfile, Sport } from "@/lib/api/types";
-import { VenuesNearYou } from "./venues-near-you";
+import { VenuesAssociated } from "./venues-associated";
 
 // CSS alone can't reliably match the sidebar's height to the main column:
 // a grid's auto-sized row is sized by each item's content-based height, so a
 // flex child that could shrink (flex-1 + min-h-0) never actually gets
 // clipped by its sibling column — the whole row just grows to fit everything
 // and internal scrolling never engages. Measuring the main column's real
-// height and applying it directly is the reliable way to cap the sidebar.
+// height and applying it directly is the reliable way to cap the sidebar —
+// its two cards then split that height evenly (both are lg:flex-1), so their
+// combined span still runs from the hero's top to the testimonials' bottom.
 export function CoachPortfolio({
   profile,
   fullName,
@@ -86,7 +89,8 @@ export function CoachPortfolio({
         className="flex flex-col gap-6 lg:min-h-0"
         style={sidebarHeight ? { height: sidebarHeight } : undefined}
       >
-        <VenuesNearYou />
+        <ProgramsAssociated />
+        <VenuesAssociated />
       </aside>
     </div>
   );
