@@ -18,7 +18,6 @@ const footerLinks: FooterSection[] = [
 		links: [
 			{ title: 'Find a Coach', href: '/coaches' },
 			{ title: 'Program Enquiry', href: '/enquiry' },
-			{ title: 'Download App', href: '/download' },
 		],
 	},
 	{
@@ -51,9 +50,16 @@ export function Footer() {
 						</span>
 					</div>
 					<p className="text-muted-foreground mt-8 max-w-xs text-base md:mt-0">
-						Your Complete Sports Journey. Discover facilities, train with
-						elite coaches, and elevate your game.
+						Your Complete Sports Journey.
 					</p>
+					<a
+						href="/download"
+						className="group relative mt-2 inline-flex items-center gap-2.5 overflow-hidden rounded-full bg-[#1944F1] px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-[#1944F1]/30 transition-all duration-300 hover:scale-105 hover:shadow-xl hover:shadow-[#1944F1]/50"
+					>
+						<MobilePhoneIcon className="relative z-10 size-5" />
+						<span className="relative z-10">Download the App</span>
+						<div className="absolute inset-0 -translate-x-[200%] bg-gradient-to-r from-transparent via-white/25 to-transparent transition-transform duration-700 group-hover:translate-x-[200%]" />
+					</a>
 				</AnimatedContainer>
 
 				<div className="mt-10 grid grid-cols-2 gap-8 md:grid-cols-3 xl:col-span-2 xl:mt-0">
@@ -108,6 +114,18 @@ type ViewAnimationProps = {
 	className?: ComponentProps<typeof motion.div>['className'];
 	children: ReactNode;
 };
+
+/** A device mockup — outline plus a small app-icon grid on the screen —
+ * with a camera cutout and home indicator, rather than a flat silhouette. */
+function MobilePhoneIcon(props: ComponentProps<'svg'>) {
+	return (
+		<svg viewBox="0 0 24 24" fill="none" {...props}>
+			<rect x="6" y="1.5" width="12" height="21" rx="2.75" stroke="currentColor" strokeWidth="1.5" />
+			<circle cx="12" cy="4.4" r="0.7" fill="currentColor" />
+			<rect x="9.75" y="19" width="4.5" height="1.1" rx="0.55" fill="currentColor" />
+		</svg>
+	);
+}
 
 function AnimatedContainer({ className, delay = 0.1, children }: ViewAnimationProps) {
 	const shouldReduceMotion = useReducedMotion();
