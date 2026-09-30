@@ -89,7 +89,7 @@ export function CoachPortfolio({
         className="flex flex-col gap-6 lg:min-h-0"
         style={sidebarHeight ? { height: sidebarHeight } : undefined}
       >
-        <ProgramsAssociated />
+        <ProgramsAssociated programs={profile.programs} />
         <VenuesAssociated />
       </aside>
     </div>

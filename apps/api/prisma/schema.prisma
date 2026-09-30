@@ -29,8 +29,27 @@ model Sport {
 
   coachSports CoachSport[]
   venueSports VenueSport[]
+  accessories SportAccessory[]
+  programs    Program[]
 
   @@map("sports")
+}
+
+// Equipment/gear needed to play a sport (e.g. Badminton needs a racket,
+// shuttlecock, non-marking shoes) — managed by an admin (dashboard still to
+// come, see the note on CoachAssistantProfile for the same pattern).
+model SportAccessory {
+  id          String   @id @default(cuid())
+  sportId     String   @map("sport_id")
+  sport       Sport    @relation(fields: [sportId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  isMandatory Boolean  @default(true) @map("is_mandatory")
+  sortOrder   Int      @default(0) @map("sort_order")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("sport_accessories")
 }
 
 model City {
@@ -148,6 +167,7 @@ model CoachProfile {
   achievements    CoachAchievement[]
   mediaItems      CoachMediaItem[]
   assistantAssignments CoachAssistantAssignment[]
+  programs        CoachProgram[]
 
   createdAt       DateTime @default(now()) @map("created_at")
   updatedAt       DateTime @updatedAt @map("updated_at")
@@ -335,6 +355,71 @@ enum Weekday {
   FRIDAY    @map("friday")
   SATURDAY  @map("saturday")
   SUNDAY    @map("sunday")
+}
+
+// A structured training program for one sport (e.g. "Badminton
+// Fundamentals") — created by an admin (dashboard still to come, see the
+// note on CoachAssistantProfile for the same pattern) and linked to one or
+// more coaches via CoachProgram, where it shows up in that coach's
+// "Programs Associated" section on their profile.
+model Program {
+  id              String   @id @default(cuid())
+  sportId         String   @map("sport_id")
+  sport           Sport    @relation(fields: [sportId], references: [id], onDelete: Cascade)
+  name            String
+  level           String?
+  // Short summary shown in listings — distinct from `regime`, which is the
+  // full session structure/curriculum (e.g. "Warm-up, footwork drills,
+  // stroke technique, match play").
+  description     String?
+  regime          String?
+  durationWeeks   Int      @map("duration_weeks")
+  sessionsPerWeek Int      @map("sessions_per_week")
+  isActive        Boolean  @default(true) @map("is_active")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  schedule        ProgramSchedule[]
+  coaches         CoachProgram[]
+
+  @@map("programs")
+}
+
+// One row per weekday a program runs — lets a program meet on different
+// days at different times, or skip a day entirely. Same pattern as
+// VenueSportAvailability below.
+model ProgramSchedule {
+  id        String   @id @default(cuid())
+  programId String   @map("program_id")
+  program   Program  @relation(fields: [programId], references: [id], onDelete: Cascade)
+  weekday   Weekday
+  // Stored as "HH:mm" (24-hour, local to wherever the session runs) — same
+  // convention as VenueSportAvailability.openTime/closeTime.
+  startTime String?  @map("start_time")
+  endTime   String?  @map("end_time")
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([programId, weekday])
+  @@map("program_schedules")
+}
+
+// Many-to-many: an admin links a program to one or more coaches (the same
+// program curriculum can be reused across coaches teaching that sport), and
+// a coach can offer multiple programs. Created/removed by an admin only —
+// same read-only-from-the-coach's-side pattern as CoachAssistantAssignment.
+model CoachProgram {
+  id             String       @id @default(cuid())
+  coachProfileId String       @map("coach_profile_id")
+  coachProfile   CoachProfile @relation(fields: [coachProfileId], references: [id], onDelete: Cascade)
+  programId      String       @map("program_id")
+  program        Program      @relation(fields: [programId], references: [id], onDelete: Cascade)
+  sortOrder      Int          @default(0) @map("sort_order")
+  createdAt      DateTime     @default(now()) @map("created_at")
+
+  @@unique([coachProfileId, programId])
+  @@map("coach_programs")
 }
 
 // One row per (facility, weekday) — lets each facility set different hours

@@ -81,6 +81,38 @@ export interface CoachMediaItem {
   createdAt: string;
 }
 
+export interface ProgramSchedule {
+  id: string;
+  programId: string;
+  weekday: Weekday;
+  startTime: string | null;
+  endTime: string | null;
+  isActive: boolean;
+}
+
+export interface Program {
+  id: string;
+  sportId: string;
+  sport: Sport;
+  name: string;
+  level: string | null;
+  description: string | null;
+  regime: string | null;
+  durationWeeks: number;
+  sessionsPerWeek: number;
+  isActive: boolean;
+  schedule: ProgramSchedule[];
+}
+
+export interface CoachProgram {
+  id: string;
+  coachProfileId: string;
+  programId: string;
+  program: Program;
+  sortOrder: number;
+  createdAt: string;
+}
+
 export interface CoachProfile {
   id: string;
   userId: string;
@@ -110,6 +142,7 @@ export interface CoachProfile {
   certifications: CoachCertification[];
   achievements: CoachAchievement[];
   mediaItems: CoachMediaItem[];
+  programs: CoachProgram[];
   createdAt: string;
   updatedAt: string;
 }

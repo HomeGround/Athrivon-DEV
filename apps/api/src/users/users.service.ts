@@ -39,6 +39,17 @@ const userWithProfiles = Prisma.validator<Prisma.UserDefaultArgs>()({
         certifications: { orderBy: { sortOrder: "asc" } },
         achievements: { orderBy: { sortOrder: "asc" } },
         mediaItems: { orderBy: { sortOrder: "asc" } },
+        programs: {
+          include: {
+            program: {
+              include: {
+                sport: true,
+                schedule: { orderBy: { weekday: "asc" } },
+              },
+            },
+          },
+          orderBy: { sortOrder: "asc" },
+        },
       },
     },
     venueProfile: {
