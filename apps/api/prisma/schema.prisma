@@ -41,8 +41,9 @@ model City {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  coachProfiles CoachProfile[]
-  venueProfiles VenueProfile[]
+  coachProfiles   CoachProfile[]
+  venueProfiles   VenueProfile[]
+  athleteProfiles AthleteProfile[]
 
   @@map("cities")
 }
@@ -54,9 +55,17 @@ model User {
   fullName   String   @map("full_name")
   mobile     String?
   role       Role
+  // ATHLETE-only signup choice (the "I'm a parent signing up on behalf of
+  // my child" checkbox) — gates whether this account may add child
+  // AthleteProfile rows. Meaningless for every other role. A plain
+  // (non-parent) athlete has exactly one AthleteProfile (isSelf: true) and
+  // can never add more; a parent additionally gets child profiles under
+  // the same account, no separate login per child.
+  isParent   Boolean  @default(false) @map("is_parent")
   createdAt  DateTime @default(now()) @map("created_at")
   updatedAt  DateTime @updatedAt @map("updated_at")
 
+  athleteProfiles        AthleteProfile[]
   coachProfile           CoachProfile?
   venueProfile           VenueProfile?
   coachAssistantProfile  CoachAssistantProfile?
@@ -65,6 +74,43 @@ model User {
   venueSportIssuesFiled  VenueSportIssue[]
 
   @@map("users")
+}
+
+// One row per person an ATHLETE account manages: the account holder's own
+// identity (isSelf: true, exactly one, JIT-created on first authenticated
+// request the same way CoachProfile/VenueProfile are) plus, only for
+// parent accounts (User.isParent), any number of child profiles
+// (isSelf: false) added later from the dashboard. A child has no email,
+// password, or Supabase identity of its own — every read/write on any row
+// here is authorized purely by owning User.id, same as the rest of this
+// schema.
+model AthleteProfile {
+  id               String    @id @default(cuid())
+  userId           String    @map("user_id")
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  isSelf           Boolean   @default(false) @map("is_self")
+  fullName         String    @map("full_name")
+  avatarPath       String?   @map("avatar_path")
+  dateOfBirth      DateTime? @map("date_of_birth")
+  gender           String?
+  addressStreet    String?   @map("address_street")
+  addressLocality  String?   @map("address_locality")
+  addressCity      String?   @map("address_city")
+  addressState     String?   @map("address_state")
+  addressCountry   String?   @map("address_country")
+  addressZipcode   String?   @map("address_zipcode")
+  communityVenueName String? @map("community_venue_name")
+  cityId           String?   @map("city_id")
+  city             City?     @relation(fields: [cityId], references: [id])
+  emergencyContact String?   @map("emergency_contact")
+  emergencyPhone   String?   @map("emergency_phone")
+
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  @@index([userId])
+  @@map("athlete_profiles")
 }
 
 model CoachProfile {

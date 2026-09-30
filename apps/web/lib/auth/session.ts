@@ -1,6 +1,6 @@
 import "server-only";
 import { redirect } from "next/navigation";
-import type { CoachProfile, CurrentUser, VenueProfile } from "@/lib/api/types";
+import type { AthleteProfile, CoachProfile, CurrentUser, VenueProfile } from "@/lib/api/types";
 import { createClient } from "@/lib/supabase/server";
 
 // Server-side requests (this file only runs on the server) prefer `API_URL`
@@ -64,6 +64,29 @@ export async function requireVenueUser(): Promise<VenueUser> {
   const user = await requireUser();
   if (user.role !== "VENUE" || !user.venueProfile) redirect("/dashboard");
   return { ...user, venueProfile: user.venueProfile };
+}
+
+/** A signed-in athlete — `selfProfile` is guaranteed present (the API creates it on the athlete's first authenticated request); `childProfiles` is empty for a non-parent account. */
+export type AthleteUser = CurrentUser & {
+  selfProfile: AthleteProfile;
+  childProfiles: AthleteProfile[];
+};
+
+/**
+ * Server-only: the signed-in athlete, or a redirect — to login when signed
+ * out, to /dashboard when signed in as any other role. Use this in every
+ * athlete-only page so role gating stays in one place.
+ */
+export async function requireAthleteUser(): Promise<AthleteUser> {
+  const user = await requireUser();
+  const selfProfile = user.athleteProfiles.find((profile) => profile.isSelf);
+  if (user.role !== "ATHLETE" || !selfProfile) redirect("/dashboard");
+
+  return {
+    ...user,
+    selfProfile,
+    childProfiles: user.athleteProfiles.filter((profile) => !profile.isSelf),
+  };
 }
 
 export type { CurrentUser };

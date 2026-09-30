@@ -218,6 +218,30 @@ export interface VenueProfile {
   updatedAt: string;
 }
 
+/** One person an ATHLETE account manages — the account holder's own identity (isSelf) or, for parent accounts, a child added from the dashboard. */
+export interface AthleteProfile {
+  id: string;
+  userId: string;
+  isSelf: boolean;
+  fullName: string;
+  avatarUrl: string | null;
+  dateOfBirth: string | null;
+  gender: string | null;
+  addressStreet: string | null;
+  addressLocality: string | null;
+  addressCity: string | null;
+  addressState: string | null;
+  addressCountry: string | null;
+  addressZipcode: string | null;
+  communityVenueName: string | null;
+  cityId: string | null;
+  city: City | null;
+  emergencyContact: string | null;
+  emergencyPhone: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface CurrentUser {
   id: string;
   supabaseId: string;
@@ -225,8 +249,11 @@ export interface CurrentUser {
   fullName: string;
   mobile: string | null;
   role: DbRole;
+  // ATHLETE-only — whether this account may add child AthleteProfile rows.
+  isParent: boolean;
   createdAt: string;
   updatedAt: string;
+  athleteProfiles: AthleteProfile[];
   coachProfile: CoachProfile | null;
   venueProfile: VenueProfile | null;
 }

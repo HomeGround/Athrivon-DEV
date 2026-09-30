@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common";
 import { ConfigModule } from "@nestjs/config";
+import { AthleteProfileModule } from "./athlete-profile/athlete-profile.module";
 import { AuthModule } from "./auth/auth.module";
 import { CatalogModule } from "./catalog/catalog.module";
 import { CoachProfileModule } from "./coach-profile/coach-profile.module";
@@ -14,6 +15,7 @@ import { VenueProfileModule } from "./venue-profile/venue-profile.module";
     SupabaseModule,
     AuthModule,
     CatalogModule,
+    AthleteProfileModule,
     CoachProfileModule,
     VenueProfileModule,
   ],

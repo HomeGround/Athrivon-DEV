@@ -41,7 +41,11 @@ export class UsersController {
       };
     })();
 
-    return { ...user, coachProfile, venueProfile };
+    const athleteProfiles = user.athleteProfiles.map((profile) =>
+      this.storage.withAthleteProfileUrl(profile),
+    );
+
+    return { ...user, athleteProfiles, coachProfile, venueProfile };
   }
 
   @Get("me")

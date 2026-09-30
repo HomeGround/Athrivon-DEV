@@ -24,6 +24,10 @@ interface VenueSignupMetadata {
 
 const userWithProfiles = Prisma.validator<Prisma.UserDefaultArgs>()({
   include: {
+    athleteProfiles: {
+      include: { city: true },
+      orderBy: [{ isSelf: "desc" }, { createdAt: "asc" }],
+    },
     coachProfile: {
       include: {
         city: true,
@@ -106,6 +110,13 @@ export class UsersService {
     const existing = await this.findBySupabaseId(supabaseUser.id);
     const user = existing ?? (await this.createUser(supabaseUser));
 
+    if (
+      user.role === "ATHLETE" &&
+      !user.athleteProfiles.some((profile) => profile.isSelf)
+    ) {
+      return this.createSelfAthleteProfile(user.id, user.fullName);
+    }
+
     if (user.role === "COACH" && !user.coachProfile) {
       return this.createCoachProfile(
         user.id,
@@ -134,6 +145,8 @@ export class UsersService {
       full_name?: string;
       mobile?: string;
       role?: "ATHLETE" | "COACH" | "COACH_ASSISTANT" | "VENUE";
+      // ATHLETE-only signup checkbox — see the note on User.isParent.
+      is_parent?: boolean;
     };
 
     return this.prisma.user.create({
@@ -143,7 +156,30 @@ export class UsersService {
         fullName: metadata.full_name || supabaseUser.email!.split("@")[0],
         mobile: metadata.mobile || null,
         role: metadata.role ?? "ATHLETE",
+        isParent: metadata.is_parent === true,
       },
+      ...userWithProfiles,
+    });
+  }
+
+  /**
+   * Athletes always have exactly one isSelf AthleteProfile, even a
+   * completely empty one — same reasoning as createCoachProfile. Created
+   * for every athlete regardless of User.isParent: a parent's own athlete
+   * identity is still a real profile (e.g. they may also book sessions for
+   * themselves), it's only the ability to add *additional* (child) profiles
+   * that isParent gates — enforced in AthleteProfileService, not here.
+   */
+  private async createSelfAthleteProfile(
+    userId: string,
+    fullName: string,
+  ): Promise<UserWithProfiles> {
+    await this.prisma.athleteProfile.create({
+      data: { userId, isSelf: true, fullName },
+    });
+
+    return this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
       ...userWithProfiles,
     });
   }

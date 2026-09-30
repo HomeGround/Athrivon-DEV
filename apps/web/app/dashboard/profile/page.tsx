@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { AthleteProfileCard } from "@/features/athlete/profile/athlete-profile-card";
 import { CoachPortfolio } from "@/features/coach/profile/coach-portfolio";
 import { VenuePortfolio } from "@/features/venue/profile/venue-portfolio";
 import { fetchCities, fetchSports } from "@/lib/api/catalog";
@@ -14,6 +15,21 @@ export default async function ProfilePage() {
     fetchSports(),
     fetchCities(),
   ]);
+
+  if (user.role === "ATHLETE") {
+    const selfProfile = user.athleteProfiles.find((profile) => profile.isSelf);
+    if (selfProfile) {
+      return (
+        <AthleteProfileCard
+          profile={selfProfile}
+          email={user.email}
+          mobile={user.mobile}
+          isParent={user.isParent}
+          childCount={user.athleteProfiles.length - 1}
+        />
+      );
+    }
+  }
 
   if (user.role === "COACH" && user.coachProfile) {
     return (

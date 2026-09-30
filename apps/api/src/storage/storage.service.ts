@@ -55,14 +55,18 @@ export class StorageService {
     buffer: Buffer,
     options: {
       profileId: string;
-      profileType: "coach" | "venue";
+      profileType: "coach" | "venue" | "athlete";
       folder: UploadFolder;
       mimetype: string;
     },
   ): Promise<string> {
     const extension = MIME_EXTENSIONS[options.mimetype] ?? "bin";
     const prefix =
-      options.profileType === "venue" ? "venue-profiles" : "coach-profiles";
+      options.profileType === "venue"
+        ? "venue-profiles"
+        : options.profileType === "athlete"
+          ? "athlete-profiles"
+          : "coach-profiles";
     const path = `${prefix}/${options.profileId}/${options.folder}/${randomUUID()}.${extension}`;
 
     await this.storage
@@ -144,5 +148,13 @@ export class StorageService {
       logoUrl: this.buildPublicUrl(logoPath),
       coverImageUrl: this.buildPublicUrl(coverImagePath),
     };
+  }
+
+  /** Athlete-profile equivalent of withProfileUrls — just a single avatarPath, no cover/resume. */
+  withAthleteProfileUrl<T extends { avatarPath: string | null }>(
+    profile: T,
+  ): Omit<T, "avatarPath"> & { avatarUrl: string | null } {
+    const { avatarPath, ...rest } = profile;
+    return { ...rest, avatarUrl: this.buildPublicUrl(avatarPath) };
   }
 }

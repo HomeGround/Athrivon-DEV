@@ -11,6 +11,7 @@ import {
   Search,
   Star,
   UserRound,
+  Users,
   X,
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
@@ -51,6 +52,16 @@ const coachNavItems = [
 const venueNavItems = [
   { label: "My Profile", href: "/dashboard/profile", icon: UserRound },
   { label: "Manage Facilities/Amenities", href: "/dashboard/facilities", icon: Building2 },
+];
+
+const athleteNavItems = [{ label: "My Profile", href: "/dashboard/profile", icon: UserRound }];
+
+// "My Family" only makes sense for parent accounts (User.isParent) — a
+// plain athlete has nothing to manage there. Kept separate from
+// navItemsByRole below since it depends on that runtime flag, not just role.
+const athleteParentNavItems = [
+  ...athleteNavItems,
+  { label: "My Family", href: "/dashboard/family", icon: Users },
 ];
 
 const navItemsByRole: Record<string, typeof coachNavItems> = {
@@ -111,7 +122,9 @@ export function Header() {
   // just be a redundant, non-functional copy there — hide it on that route.
   const isCoachesPage = pathname === "/coaches";
   const { user, loading: authLoading } = useAuthUser();
-  const metadata = user?.user_metadata as { full_name?: string; role?: string } | undefined;
+  const metadata = user?.user_metadata as
+    | { full_name?: string; role?: string; is_parent?: boolean }
+    | undefined;
   const displayName = metadata?.full_name ?? user?.email;
   // The CTA reflects the signed-in user's role, not which page rendered the
   // header — a logged-in coach should see "Find Venues" everywhere,
@@ -136,7 +149,12 @@ export function Header() {
     const query = params.toString();
     return query ? `/coaches?${query}` : "/coaches";
   })();
-  const navItems = (metadata?.role && navItemsByRole[metadata.role]) || [];
+  const navItems =
+    metadata?.role === "ATHLETE"
+      ? metadata.is_parent
+        ? athleteParentNavItems
+        : athleteNavItems
+      : (metadata?.role && navItemsByRole[metadata.role]) || [];
   const hasMultipleNavItems = navItems.length > 1;
   const singleNavItem = navItems.length === 1 ? navItems[0] : null;
   const SingleNavIcon = singleNavItem?.icon;
