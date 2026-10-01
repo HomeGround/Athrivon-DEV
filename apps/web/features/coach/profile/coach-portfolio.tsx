@@ -82,7 +82,7 @@ export function CoachPortfolio({
         <SkillsSection skills={profile.skills} />
         <AchievementsSection achievements={profile.achievements} />
         <MediaGallerySection mediaItems={profile.mediaItems} />
-        <TestimonialsSection />
+        <TestimonialsSection feedback={profile.feedback} />
       </div>
 
       <aside

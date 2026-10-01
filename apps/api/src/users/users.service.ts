@@ -50,6 +50,10 @@ const userWithProfiles = Prisma.validator<Prisma.UserDefaultArgs>()({
           },
           orderBy: { sortOrder: "asc" },
         },
+        feedback: {
+          include: { athleteProfile: { select: { fullName: true } } },
+          orderBy: { createdAt: "desc" },
+        },
       },
     },
     venueProfile: {

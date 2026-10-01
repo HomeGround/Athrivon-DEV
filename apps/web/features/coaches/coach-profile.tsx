@@ -20,6 +20,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { SectionCard } from "@/features/dashboard/section-card";
+import { TestimonialsMarquee } from "@/features/coach/profile/testimonials-marquee";
 import { cn, getInitials } from "@/lib/utils";
 import { fetchCoachById } from "@/lib/api/coaches";
 import type {
@@ -34,16 +35,6 @@ import { badgeStyle } from "./coach-badge";
 
 function formatMonth(date: string) {
   return new Date(date).toLocaleDateString("en-US", { month: "short", year: "numeric" });
-}
-
-function formatRelativeDate(date: string) {
-  const days = Math.floor((Date.now() - new Date(date).getTime()) / 86_400_000);
-  if (days < 1) return "Today";
-  if (days < 30) return `${days} day${days === 1 ? "" : "s"} ago`;
-  const months = Math.floor(days / 30);
-  if (months < 12) return `${months} month${months === 1 ? "" : "s"} ago`;
-  const years = Math.floor(months / 12);
-  return `${years} year${years === 1 ? "" : "s"} ago`;
 }
 
 function NotFoundState() {
@@ -402,33 +393,7 @@ function PublicTestimonialsSection({ testimonials }: { testimonials: PublicCoach
       {testimonials.length === 0 ? (
         <EmptyRow>No reviews yet.</EmptyRow>
       ) : (
-        <ul className="space-y-5">
-          {testimonials.map((testimonial) => (
-            <li key={testimonial.id} className="flex gap-3">
-              <Avatar className="size-9 shrink-0">
-                <AvatarFallback>{getInitials(testimonial.name)}</AvatarFallback>
-              </Avatar>
-              <div className="flex-1 space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <p className="text-sm font-semibold text-foreground">{testimonial.name}</p>
-                  <span className="flex items-center gap-0.5">
-                    {Array.from({ length: testimonial.rating }).map((_, index) => (
-                      <Star key={index} className="size-3.5 fill-amber-400 text-amber-400" />
-                    ))}
-                  </span>
-                  <span className="text-xs text-muted-foreground">
-                    {formatRelativeDate(testimonial.createdAt)}
-                  </span>
-                </div>
-                {testimonial.comment && (
-                  <p className="text-sm whitespace-pre-wrap text-foreground/90">
-                    &ldquo;{testimonial.comment}&rdquo;
-                  </p>
-                )}
-              </div>
-            </li>
-          ))}
-        </ul>
+        <TestimonialsMarquee testimonials={testimonials} />
       )}
     </SectionCard>
   );

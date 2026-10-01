@@ -29,7 +29,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { demoRatingSummary, demoStudentsCoachedCount } from "@/mocks/testimonials";
+import { demoStudentsCoachedCount } from "@/mocks/testimonials";
 import { cn, getInitials } from "@/lib/utils";
 import { ContactInfoDialog } from "./contact-info-dialog";
 import type { City, CoachProfile } from "@/lib/api/types";
@@ -40,6 +40,14 @@ function currentExperience(profile: CoachProfile) {
   return ongoing.sort(
     (a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime()
   )[0];
+}
+
+function ratingSummary(profile: CoachProfile) {
+  const reviewCount = profile.feedback.length;
+  if (reviewCount === 0) return { average: 0, reviewCount: 0 };
+  const average =
+    profile.feedback.reduce((sum, row) => sum + row.overallRating, 0) / reviewCount;
+  return { average, reviewCount };
 }
 
 export function ProfileHeaderCard({
@@ -58,6 +66,7 @@ export function ProfileHeaderCard({
 }) {
   const [open, setOpen] = useState(false);
   const currentJob = currentExperience(profile);
+  const rating = ratingSummary(profile);
 
   return (
     <div className="overflow-hidden rounded-3xl bg-card ring-1 ring-foreground/10">
@@ -143,7 +152,7 @@ export function ProfileHeaderCard({
                   <Star
                     key={index}
                     className={
-                      index < Math.round(demoRatingSummary.average)
+                      index < Math.round(rating.average)
                         ? "size-3.5 fill-amber-400 text-amber-400"
                         : "size-3.5 text-muted-foreground/30"
                     }
@@ -151,10 +160,10 @@ export function ProfileHeaderCard({
                 ))}
               </div>
               <span className="text-sm font-semibold text-foreground">
-                {demoRatingSummary.average.toFixed(1)}
+                {rating.average.toFixed(1)}
               </span>
               <span className="text-sm text-muted-foreground">
-                ({demoRatingSummary.reviewCount} reviews)
+                ({rating.reviewCount} reviews)
               </span>
             </div>
 

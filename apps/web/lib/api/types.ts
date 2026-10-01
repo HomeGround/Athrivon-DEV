@@ -128,6 +128,22 @@ export interface CoachProgram {
   createdAt: string;
 }
 
+/** One CoachFeedback row, as seen by the coach themselves — same data as PublicCoachTestimonial, with the fuller set of fields their own dashboard needs (the per-section ratings alongside the computed overall one). */
+export interface CoachFeedback {
+  id: string;
+  coachProfileId: string;
+  athleteProfileId: string;
+  athleteProfile: { fullName: string };
+  coachingQualityRating: number;
+  communicationRating: number;
+  punctualityRating: number;
+  valueForMoneyRating: number;
+  overallRating: number;
+  comment: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface CoachProfile {
   id: string;
   userId: string;
@@ -140,6 +156,7 @@ export interface CoachProfile {
   city: City | null;
   bio: string | null;
   skills: string[];
+  isVerified: boolean;
   primaryAddressStreet: string | null;
   primaryAddressLocality: string | null;
   primaryAddressCity: string | null;
@@ -158,6 +175,7 @@ export interface CoachProfile {
   achievements: CoachAchievement[];
   mediaItems: CoachMediaItem[];
   programs: CoachProgram[];
+  feedback: CoachFeedback[];
   createdAt: string;
   updatedAt: string;
 }
