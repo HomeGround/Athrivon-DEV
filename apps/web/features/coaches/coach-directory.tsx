@@ -4,7 +4,7 @@ import { motion } from "motion/react";
 import { ArrowLeft, Award, BadgeCheck, Building2, Home, IndianRupee, MapPin, Search, Star, Trophy } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,10 +15,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { facilitiesByNeighborhood, neighborhoodsByCity, type CityOption } from "@/lib/constants";
 import { cn, getInitials } from "@/lib/utils";
-import type { City, Sport } from "@/lib/api/types";
-import { demoCoachListings, type DemoCoachListing } from "@/mocks/coaches";
+import type { City, CoachSort, Neighborhood, PublicCoachSummary, PublicVenue, Sport } from "@/lib/api/types";
+import { fetchCoaches } from "@/lib/api/coaches";
 import { badgeStyle } from "./coach-badge";
 
 const sortOptions = [
@@ -30,17 +29,41 @@ const sortOptions = [
 ] as const;
 type SortOption = (typeof sortOptions)[number];
 
+const sortValueByOption: Record<SortOption, CoachSort> = {
+  Recommended: "recommended",
+  "Highest rated": "rating",
+  "Most experienced": "experience",
+  "Lowest Price": "price_low",
+  "Highest Price": "price_high",
+};
+
 const ALL_SPORTS = "All Sports";
 const ALL_CITIES = "All Cities";
 const ALL_NEIGHBORHOODS = "All Neighborhoods";
 const ALL_FACILITIES = "Any Facility";
 
+// Debounces the free-text search box so it doesn't fire a request on every
+// keystroke — dropdown changes (sport/city/etc.) are discrete events and
+// fetch immediately instead.
+function useDebouncedValue<T>(value: T, delayMs: number): T {
+  const [debounced, setDebounced] = useState(value);
+  useEffect(() => {
+    const timeout = setTimeout(() => setDebounced(value), delayMs);
+    return () => clearTimeout(timeout);
+  }, [value, delayMs]);
+  return debounced;
+}
+
 export function CoachDirectory({
   sportOptions,
   cityOptions,
+  neighborhoodOptions,
+  venueOptions,
 }: {
   sportOptions: Sport[];
   cityOptions: City[];
+  neighborhoodOptions: Neighborhood[];
+  venueOptions: PublicVenue[];
 }) {
   const searchParams = useSearchParams();
   const sportParam = searchParams.get("sport");
@@ -57,16 +80,25 @@ export function CoachDirectory({
   const [facility, setFacility] = useState<string>(ALL_FACILITIES);
   const [sort, setSort] = useState<SortOption>("Recommended");
 
+  // null only until the very first request resolves — a later filter change
+  // just replaces this in place rather than clearing it back to a loading
+  // state, so the grid never flashes empty between requests.
+  const [coaches, setCoaches] = useState<PublicCoachSummary[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const debouncedQuery = useDebouncedValue(query, 300);
+
   // Each filter unlocks the next: neighborhood needs a sport + city first
   // (its option list is scoped to the selected city), and facility needs a
-  // neighborhood on top of that (its option list is scoped to it in turn).
+  // neighborhood on top of that.
+  const selectedCity = cityOptions.find((option) => option.name === city);
   const neighborhoodEnabled = sport !== ALL_SPORTS && city !== ALL_CITIES;
-  const neighborhoodOptions = neighborhoodEnabled
-    ? neighborhoodsByCity[city as CityOption] ?? []
+  const scopedNeighborhoods = neighborhoodEnabled && selectedCity
+    ? neighborhoodOptions.filter((option) => option.cityId === selectedCity.id)
     : [];
   const facilityEnabled = neighborhoodEnabled && neighborhood !== ALL_NEIGHBORHOODS;
-  const facilityOptions = facilityEnabled
-    ? facilitiesByNeighborhood[neighborhood] ?? []
+  const scopedVenues = facilityEnabled && selectedCity
+    ? venueOptions.filter((option) => option.cityId === selectedCity.id)
     : [];
 
   function handleSportChange(value: string) {
@@ -86,45 +118,42 @@ export function CoachDirectory({
     setFacility(ALL_FACILITIES);
   }
 
-  const coaches = useMemo(() => {
-    const needle = query.trim().toLowerCase();
+  const sportId = sport !== ALL_SPORTS ? sportOptions.find((o) => o.name === sport)?.id : undefined;
+  const cityId = city !== ALL_CITIES ? selectedCity?.id : undefined;
+  const neighborhoodId =
+    neighborhoodEnabled && neighborhood !== ALL_NEIGHBORHOODS
+      ? scopedNeighborhoods.find((o) => o.name === neighborhood)?.id
+      : undefined;
+  const venueId =
+    facilityEnabled && facility !== ALL_FACILITIES
+      ? scopedVenues.find((o) => o.name === facility)?.id
+      : undefined;
 
-    const filtered = demoCoachListings.filter((coach) => {
-      const matchesQuery =
-        needle.length === 0 ||
-        coach.name.toLowerCase().includes(needle) ||
-        coach.sport.toLowerCase().includes(needle) ||
-        coach.city.toLowerCase().includes(needle);
-      const matchesSport = sport === ALL_SPORTS || coach.sport === sport;
-      const matchesCity = city === ALL_CITIES || coach.city === city;
-      const matchesNeighborhood =
-        sport === ALL_SPORTS ||
-        city === ALL_CITIES ||
-        neighborhood === ALL_NEIGHBORHOODS ||
-        coach.neighborhood === neighborhood;
-      const matchesFacility =
-        sport === ALL_SPORTS ||
-        city === ALL_CITIES ||
-        neighborhood === ALL_NEIGHBORHOODS ||
-        facility === ALL_FACILITIES ||
-        coach.facility === facility;
-      return matchesQuery && matchesSport && matchesCity && matchesNeighborhood && matchesFacility;
-    });
+  useEffect(() => {
+    const controller = new AbortController();
 
-    if (sort === "Highest rated") {
-      return [...filtered].sort((a, b) => b.rating - a.rating);
-    }
-    if (sort === "Most experienced") {
-      return [...filtered].sort((a, b) => b.experienceYears - a.experienceYears);
-    }
-    if (sort === "Lowest Price") {
-      return [...filtered].sort((a, b) => a.pricePerSession - b.pricePerSession);
-    }
-    if (sort === "Highest Price") {
-      return [...filtered].sort((a, b) => b.pricePerSession - a.pricePerSession);
-    }
-    return filtered;
-  }, [query, sport, city, neighborhood, facility, sort]);
+    fetchCoaches({
+      q: debouncedQuery.trim() || undefined,
+      sportId,
+      cityId,
+      neighborhoodId,
+      venueId,
+      sort: sortValueByOption[sort],
+    })
+      .then((results) => {
+        if (controller.signal.aborted) return;
+        setCoaches(results);
+        setError(null);
+      })
+      .catch((err: unknown) => {
+        if (controller.signal.aborted) return;
+        setError(err instanceof Error ? err.message : "Failed to load coaches");
+      });
+
+    return () => controller.abort();
+  }, [debouncedQuery, sportId, cityId, neighborhoodId, venueId, sort]);
+
+  const loading = coaches === null && error === null;
 
   const isFiltered =
     query.trim().length > 0 ||
@@ -212,9 +241,9 @@ export function CoachDirectory({
             </SelectTrigger>
             <SelectContent>
               <SelectItem value={ALL_NEIGHBORHOODS}>{ALL_NEIGHBORHOODS}</SelectItem>
-              {neighborhoodOptions.map((option) => (
-                <SelectItem key={option} value={option}>
-                  {option}
+              {scopedNeighborhoods.map((option) => (
+                <SelectItem key={option.id} value={option.name}>
+                  {option.name}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -238,9 +267,9 @@ export function CoachDirectory({
             </SelectTrigger>
             <SelectContent>
               <SelectItem value={ALL_FACILITIES}>{ALL_FACILITIES}</SelectItem>
-              {facilityOptions.map((option) => (
-                <SelectItem key={option} value={option}>
-                  {option}
+              {scopedVenues.map((option) => (
+                <SelectItem key={option.id} value={option.name}>
+                  {option.name}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -271,14 +300,21 @@ export function CoachDirectory({
               {isFiltered ? "Matching coaches" : "Top Coaches"}
             </h2>
             <p className="text-base text-muted-foreground">
-              {isFiltered
-                ? `${coaches.length} coach${coaches.length === 1 ? "" : "es"} found`
-                : "The highest-rated coaches on Athrivon. Search above to find more."}
+              {loading
+                ? "Loading…"
+                : isFiltered
+                  ? `${coaches?.length ?? 0} coach${coaches?.length === 1 ? "" : "es"} found`
+                  : "The highest-rated coaches on Athrivon. Search above to find more."}
             </p>
           </div>
         </div>
 
-        {coaches.length === 0 ? (
+        {error ? (
+          <div className="rounded-3xl bg-card px-6 py-16 text-center ring-1 ring-foreground/10">
+            <p className="text-sm font-medium text-foreground">Couldn&apos;t load coaches.</p>
+            <p className="mt-1 text-xs text-muted-foreground">{error}</p>
+          </div>
+        ) : !loading && coaches?.length === 0 ? (
           <div className="rounded-3xl bg-card px-6 py-16 text-center ring-1 ring-foreground/10">
             <p className="text-sm font-medium text-foreground">No coaches match your search.</p>
             <p className="mt-1 text-xs text-muted-foreground">
@@ -287,7 +323,7 @@ export function CoachDirectory({
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {coaches.map((coach, index) => (
+            {(coaches ?? []).map((coach, index) => (
               <CoachCard key={coach.id} coach={coach} rank={index + 1} />
             ))}
           </div>
@@ -297,7 +333,7 @@ export function CoachDirectory({
   );
 }
 
-function CoachCard({ coach, rank }: { coach: DemoCoachListing; rank: number }) {
+function CoachCard({ coach, rank }: { coach: PublicCoachSummary; rank: number }) {
   return (
     <motion.div
       initial={{ opacity: 0, y: 12 }}
@@ -306,12 +342,14 @@ function CoachCard({ coach, rank }: { coach: DemoCoachListing; rank: number }) {
       className="group overflow-hidden rounded-3xl bg-card ring-1 ring-foreground/10 transition-[transform,box-shadow] duration-300 ease-out hover:-translate-y-1.5 hover:shadow-xl hover:shadow-primary/10 hover:ring-primary/25"
     >
       <div className="relative flex h-28 items-center justify-center overflow-hidden bg-muted">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={coach.bannerUrl}
-          alt=""
-          className="absolute inset-0 size-full object-cover transition-transform duration-300 ease-out group-hover:scale-105"
-        />
+        {coach.bannerUrl && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={coach.bannerUrl}
+            alt=""
+            className="absolute inset-0 size-full object-cover transition-transform duration-300 ease-out group-hover:scale-105"
+          />
+        )}
         <div className="absolute inset-0 bg-gradient-to-t from-card via-card/40 to-black/20" />
         <div className="absolute inset-0 bg-primary/10 opacity-0 transition-opacity duration-300 ease-out group-hover:opacity-100" />
         <div
@@ -331,7 +369,7 @@ function CoachCard({ coach, rank }: { coach: DemoCoachListing; rank: number }) {
           {coach.sport}
         </div>
         <Avatar className="size-20 border-4 border-card shadow-md">
-          <AvatarImage src={coach.avatarUrl} alt={coach.name} />
+          <AvatarImage src={coach.avatarUrl ?? undefined} alt={coach.name} />
           <AvatarFallback className="text-xl">{getInitials(coach.name)}</AvatarFallback>
         </Avatar>
       </div>
@@ -340,7 +378,7 @@ function CoachCard({ coach, rank }: { coach: DemoCoachListing; rank: number }) {
         <div>
           <p className="flex items-center gap-1.5 font-heading text-base font-semibold text-foreground">
             {coach.name}
-            {coach.verified && (
+            {coach.isVerified && (
               <span className="inline-flex items-center justify-center rounded-full bg-sky-400/20 p-0.5">
                 <BadgeCheck className="size-3.5 text-sky-400" />
               </span>
@@ -348,7 +386,7 @@ function CoachCard({ coach, rank }: { coach: DemoCoachListing; rank: number }) {
           </p>
           <p className="flex items-center gap-1 text-xs text-muted-foreground">
             <MapPin className="size-3.5" />
-            {coach.city}
+            {coach.city ?? "Location not set"}
           </p>
         </div>
 

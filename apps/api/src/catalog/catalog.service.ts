@@ -19,6 +19,28 @@ export class CatalogService {
     });
   }
 
+  /** All active neighborhoods across every city — the web layer filters by the selected city client-side, same as it already does for sports/cities. */
+  listNeighborhoods() {
+    return this.prisma.neighborhood.findMany({
+      where: { isActive: true },
+      orderBy: [{ cityId: "asc" }, { sortOrder: "asc" }],
+    });
+  }
+
+  /** Minimal public venue directory, for the Elite Coaches "Facility" filter — name comes from the venue account's User.fullName, same join CoachProfile/VenueProfile already need for their own display name. */
+  async listVenues() {
+    const venues = await this.prisma.venueProfile.findMany({
+      include: { user: { select: { fullName: true } } },
+      orderBy: { createdAt: "asc" },
+    });
+
+    return venues.map(({ id, cityId, user }) => ({
+      id,
+      name: user.fullName,
+      cityId,
+    }));
+  }
+
   /** Validates a sport id against the catalog before it's written onto a CoachSport row. */
   async requireActiveSport(sportId: string) {
     const sport = await this.prisma.sport.findFirst({

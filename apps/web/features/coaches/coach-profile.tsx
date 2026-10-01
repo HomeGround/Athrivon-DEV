@@ -15,46 +15,93 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { SectionCard } from "@/features/dashboard/section-card";
 import { cn, getInitials } from "@/lib/utils";
-import {
-  demoCoachListings,
-  type DemoAchievement,
-  type DemoCertification,
-  type DemoExperience,
-  type DemoMediaItem,
-} from "@/mocks/coaches";
+import { fetchCoachById } from "@/lib/api/coaches";
+import type {
+  CoachAchievement,
+  CoachCertification,
+  CoachExperience,
+  CoachMediaItem,
+  PublicCoachDetail,
+  PublicCoachTestimonial,
+} from "@/lib/api/types";
 import { badgeStyle } from "./coach-badge";
 
 function formatMonth(date: string) {
   return new Date(date).toLocaleDateString("en-US", { month: "short", year: "numeric" });
 }
 
+function formatRelativeDate(date: string) {
+  const days = Math.floor((Date.now() - new Date(date).getTime()) / 86_400_000);
+  if (days < 1) return "Today";
+  if (days < 30) return `${days} day${days === 1 ? "" : "s"} ago`;
+  const months = Math.floor(days / 30);
+  if (months < 12) return `${months} month${months === 1 ? "" : "s"} ago`;
+  const years = Math.floor(months / 12);
+  return `${years} year${years === 1 ? "" : "s"} ago`;
+}
+
+function NotFoundState() {
+  return (
+    <div className="mx-auto w-full max-w-6xl px-4 pb-20 pt-28 text-center xl:max-w-[1320px]">
+      <p className="text-lg font-semibold text-foreground">Coach not found</p>
+      <p className="mt-1 text-sm text-muted-foreground">
+        This coach may no longer be listed.
+      </p>
+      <Link
+        href="/coaches"
+        className={buttonVariants({ variant: "outline", className: "mt-6 gap-2" })}
+      >
+        <ArrowLeft className="size-4" />
+        Back to coaches
+      </Link>
+    </div>
+  );
+}
+
 export function CoachProfile() {
   const searchParams = useSearchParams();
   const coachId = searchParams.get("coachId");
-  const coach = demoCoachListings.find((entry) => entry.id === coachId);
 
-  if (!coach) {
+  const [coach, setCoach] = useState<PublicCoachDetail | null | undefined>(undefined);
+
+  useEffect(() => {
+    if (!coachId) return;
+
+    let cancelled = false;
+
+    fetchCoachById(coachId)
+      .then((result) => {
+        if (!cancelled) setCoach(result);
+      })
+      .catch(() => {
+        if (!cancelled) setCoach(null);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [coachId]);
+
+  if (!coachId) {
+    return <NotFoundState />;
+  }
+
+  if (coach === undefined) {
     return (
       <div className="mx-auto w-full max-w-6xl px-4 pb-20 pt-28 text-center xl:max-w-[1320px]">
-        <p className="text-lg font-semibold text-foreground">Coach not found</p>
-        <p className="mt-1 text-sm text-muted-foreground">
-          This coach may no longer be listed.
-        </p>
-        <Link
-          href="/coaches"
-          className={buttonVariants({ variant: "outline", className: "mt-6 gap-2" })}
-        >
-          <ArrowLeft className="size-4" />
-          Back to coaches
-        </Link>
+        <p className="text-sm text-muted-foreground">Loading coach…</p>
       </div>
     );
+  }
+
+  if (coach === null) {
+    return <NotFoundState />;
   }
 
   return (
@@ -69,12 +116,14 @@ export function CoachProfile() {
 
       <div className="animate-fade-in-up overflow-hidden rounded-3xl bg-card ring-1 ring-foreground/10">
         <div className="relative h-40 sm:h-52">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={coach.bannerUrl}
-            alt=""
-            className="absolute inset-0 size-full object-cover"
-          />
+          {coach.bannerUrl && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={coach.bannerUrl}
+              alt=""
+              className="absolute inset-0 size-full object-cover"
+            />
+          )}
           <div className="absolute inset-0 bg-gradient-to-t from-card via-card/30 to-black/10" />
           <div
             className={cn(
@@ -85,7 +134,7 @@ export function CoachProfile() {
             {coach.sport}
           </div>
           <Avatar className="absolute -bottom-10 left-6 size-24 border-4 border-card shadow-md">
-            <AvatarImage src={coach.avatarUrl} alt={coach.name} />
+            <AvatarImage src={coach.avatarUrl ?? undefined} alt={coach.name} />
             <AvatarFallback className="text-2xl">{getInitials(coach.name)}</AvatarFallback>
           </Avatar>
         </div>
@@ -94,7 +143,7 @@ export function CoachProfile() {
           <div>
             <p className="flex items-center gap-1.5 font-heading text-2xl font-bold tracking-wide text-foreground sm:text-3xl">
               {coach.name}
-              {coach.verified && (
+              {coach.isVerified && (
                 <span className="inline-flex items-center justify-center rounded-full bg-sky-400/20 p-1">
                   <BadgeCheck className="size-4 text-sky-400" />
                 </span>
@@ -102,7 +151,7 @@ export function CoachProfile() {
             </p>
             <p className="mt-1 flex items-center gap-1 text-sm text-muted-foreground">
               <MapPin className="size-4" />
-              {coach.neighborhood}, {coach.city}
+              {[coach.neighborhood, coach.city].filter(Boolean).join(", ") || "Location not set"}
             </p>
           </div>
 
@@ -146,6 +195,7 @@ export function CoachProfile() {
       <PublicCertificationsSection certifications={coach.certifications} />
       <PublicAchievementsSection achievements={coach.achievements} />
       <PublicMediaGallerySection mediaItems={coach.mediaItems} />
+      <PublicTestimonialsSection testimonials={coach.testimonials} />
     </div>
   );
 }
@@ -154,10 +204,14 @@ function EmptyRow({ children }: { children: ReactNode }) {
   return <p className="text-sm text-muted-foreground">{children}</p>;
 }
 
-function PublicAboutSection({ bio }: { bio: string }) {
+function PublicAboutSection({ bio }: { bio: string | null }) {
   return (
     <SectionCard title="About">
-      <p className="whitespace-pre-wrap text-sm text-foreground/90">{bio}</p>
+      {bio ? (
+        <p className="whitespace-pre-wrap text-sm text-foreground/90">{bio}</p>
+      ) : (
+        <EmptyRow>No bio added yet.</EmptyRow>
+      )}
     </SectionCard>
   );
 }
@@ -180,7 +234,7 @@ function PublicSkillsSection({ skills }: { skills: string[] }) {
   );
 }
 
-function PublicExperienceSection({ experiences }: { experiences: DemoExperience[] }) {
+function PublicExperienceSection({ experiences }: { experiences: CoachExperience[] }) {
   return (
     <SectionCard title="Experience">
       {experiences.length === 0 ? (
@@ -219,7 +273,7 @@ function PublicExperienceSection({ experiences }: { experiences: DemoExperience[
 function PublicCertificationsSection({
   certifications,
 }: {
-  certifications: DemoCertification[];
+  certifications: CoachCertification[];
 }) {
   return (
     <SectionCard title="Certifications">
@@ -259,7 +313,7 @@ function PublicCertificationsSection({
   );
 }
 
-function PublicAchievementsSection({ achievements }: { achievements: DemoAchievement[] }) {
+function PublicAchievementsSection({ achievements }: { achievements: CoachAchievement[] }) {
   return (
     <SectionCard title="Achievements">
       {achievements.length === 0 ? (
@@ -294,7 +348,7 @@ function PublicAchievementsSection({ achievements }: { achievements: DemoAchieve
   );
 }
 
-function PublicMediaGallerySection({ mediaItems }: { mediaItems: DemoMediaItem[] }) {
+function PublicMediaGallerySection({ mediaItems }: { mediaItems: CoachMediaItem[] }) {
   return (
     <SectionCard title="Media">
       {mediaItems.length === 0 ? (
@@ -337,6 +391,44 @@ function PublicMediaGallerySection({ mediaItems }: { mediaItems: DemoMediaItem[]
             </div>
           ))}
         </div>
+      )}
+    </SectionCard>
+  );
+}
+
+function PublicTestimonialsSection({ testimonials }: { testimonials: PublicCoachTestimonial[] }) {
+  return (
+    <SectionCard title="Testimonials" subtitle="What athletes are saying">
+      {testimonials.length === 0 ? (
+        <EmptyRow>No reviews yet.</EmptyRow>
+      ) : (
+        <ul className="space-y-5">
+          {testimonials.map((testimonial) => (
+            <li key={testimonial.id} className="flex gap-3">
+              <Avatar className="size-9 shrink-0">
+                <AvatarFallback>{getInitials(testimonial.name)}</AvatarFallback>
+              </Avatar>
+              <div className="flex-1 space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-sm font-semibold text-foreground">{testimonial.name}</p>
+                  <span className="flex items-center gap-0.5">
+                    {Array.from({ length: testimonial.rating }).map((_, index) => (
+                      <Star key={index} className="size-3.5 fill-amber-400 text-amber-400" />
+                    ))}
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    {formatRelativeDate(testimonial.createdAt)}
+                  </span>
+                </div>
+                {testimonial.comment && (
+                  <p className="text-sm whitespace-pre-wrap text-foreground/90">
+                    &ldquo;{testimonial.comment}&rdquo;
+                  </p>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
       )}
     </SectionCard>
   );

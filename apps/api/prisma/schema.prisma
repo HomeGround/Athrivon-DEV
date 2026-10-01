@@ -63,8 +63,29 @@ model City {
   coachProfiles   CoachProfile[]
   venueProfiles   VenueProfile[]
   athleteProfiles AthleteProfile[]
+  neighborhoods   Neighborhood[]
 
   @@map("cities")
+}
+
+// Admin-curated neighborhood options within a city (dashboard still to
+// come, see the note on CoachAssistantProfile for the same pattern) — used
+// as the Elite Coaches directory's Neighborhood filter. Matching a coach to
+// a neighborhood is done by name against CoachProfile.primaryAddressLocality
+// (free text) rather than a direct FK, since a coach's address is captured
+// as plain text, not linked to this catalog.
+model Neighborhood {
+  id        String   @id @default(cuid())
+  cityId    String   @map("city_id")
+  city      City     @relation(fields: [cityId], references: [id], onDelete: Cascade)
+  name      String
+  isActive  Boolean  @default(true) @map("is_active")
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([cityId, name])
+  @@map("neighborhoods")
 }
 
 model User {
@@ -125,6 +146,8 @@ model AthleteProfile {
   emergencyContact String?   @map("emergency_contact")
   emergencyPhone   String?   @map("emergency_phone")
 
+  feedback         CoachFeedback[]
+
   createdAt        DateTime  @default(now()) @map("created_at")
   updatedAt        DateTime  @updatedAt @map("updated_at")
 
@@ -146,6 +169,10 @@ model CoachProfile {
   city            City?    @relation(fields: [cityId], references: [id])
   bio             String?
   skills          String[] @default([])
+  // Admin-settable only (dashboard still to come, see the note on
+  // CoachAssistantProfile for the same pattern) — "Athrivon has vetted this
+  // coach," independent of CoachFeedback review volume.
+  isVerified      Boolean  @default(false) @map("is_verified")
 
   primaryAddressStreet    String? @map("primary_address_street")
   primaryAddressLocality  String? @map("primary_address_locality")
@@ -168,6 +195,8 @@ model CoachProfile {
   mediaItems      CoachMediaItem[]
   assistantAssignments CoachAssistantAssignment[]
   programs        CoachProgram[]
+  venues          CoachVenue[]
+  feedback        CoachFeedback[]
 
   createdAt       DateTime @default(now()) @map("created_at")
   updatedAt       DateTime @updatedAt @map("updated_at")
@@ -256,6 +285,56 @@ model CoachMediaItem {
   @@map("coach_media_items")
 }
 
+// One review per (coach, athlete profile) — submitted by the athlete's
+// owning account (self or parent, on that athlete's behalf), un-gated by
+// any session/booking system for now since none exists yet (see the note on
+// requiring a completed session before reviewing, deferred until a real
+// booking feature is built). Same one-row-per-pair, update-in-place pattern
+// as VenueFeedback. `overallRating` is the average of the four section
+// ratings, stored (not recomputed on every read) so a coach's aggregate
+// rating/review count can be queried cheaply without averaging section
+// scores across every row every time. Doubles as the source for both the
+// star rating shown on the coach directory/profile AND the Testimonials
+// section (comment + rating) — there is no separate testimonials model.
+model CoachFeedback {
+  id                     String         @id @default(cuid())
+  coachProfileId         String         @map("coach_profile_id")
+  coachProfile           CoachProfile   @relation(fields: [coachProfileId], references: [id], onDelete: Cascade)
+  athleteProfileId       String         @map("athlete_profile_id")
+  athleteProfile         AthleteProfile @relation(fields: [athleteProfileId], references: [id], onDelete: Cascade)
+
+  coachingQualityRating  Int            @map("coaching_quality_rating")
+  communicationRating    Int            @map("communication_rating")
+  punctualityRating      Int            @map("punctuality_rating")
+  valueForMoneyRating    Int            @map("value_for_money_rating")
+  overallRating          Float          @map("overall_rating")
+  comment                String?
+
+  createdAt              DateTime       @default(now()) @map("created_at")
+  updatedAt              DateTime       @updatedAt @map("updated_at")
+
+  @@unique([coachProfileId, athleteProfileId])
+  @@map("coach_feedback")
+}
+
+// Many-to-many: which real venues/facilities a coach is affiliated with —
+// powers the Elite Coaches directory's Facility filter (a venue the admin
+// links here is the "facility" a coach can be found under). Created by an
+// admin only (dashboard still to come) — same read-only-from-the-coach's-
+// side pattern as CoachProgram/CoachAssistantAssignment.
+model CoachVenue {
+  id             String       @id @default(cuid())
+  coachProfileId String       @map("coach_profile_id")
+  coachProfile   CoachProfile @relation(fields: [coachProfileId], references: [id], onDelete: Cascade)
+  venueProfileId String       @map("venue_profile_id")
+  venueProfile   VenueProfile @relation(fields: [venueProfileId], references: [id], onDelete: Cascade)
+  sortOrder      Int          @default(0) @map("sort_order")
+  createdAt      DateTime     @default(now()) @map("created_at")
+
+  @@unique([coachProfileId, venueProfileId])
+  @@map("coach_venues")
+}
+
 model VenueProfile {
   id              String   @id @default(cuid())
   userId          String   @unique @map("user_id")
@@ -285,6 +364,7 @@ model VenueProfile {
   amenities       String[] @default([])
   mediaItems      VenueMediaItem[]
   feedback        VenueFeedback[]
+  coaches         CoachVenue[]
 
   createdAt       DateTime @default(now()) @map("created_at")
   updatedAt       DateTime @updatedAt @map("updated_at")

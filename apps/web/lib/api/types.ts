@@ -19,6 +19,21 @@ export interface City {
   sortOrder: number;
 }
 
+export interface Neighborhood {
+  id: string;
+  cityId: string;
+  name: string;
+  isActive: boolean;
+  sortOrder: number;
+}
+
+/** Minimal public venue entry, for the Elite Coaches directory's Facility filter — not the full authenticated VenueProfile shape. */
+export interface PublicVenue {
+  id: string;
+  name: string;
+  cityId: string | null;
+}
+
 export interface CoachSport {
   id: string;
   coachProfileId: string;
@@ -289,4 +304,51 @@ export interface CurrentUser {
   athleteProfiles: AthleteProfile[];
   coachProfile: CoachProfile | null;
   venueProfile: VenueProfile | null;
+}
+
+export type CoachSort = "recommended" | "rating" | "experience" | "price_low" | "price_high";
+
+/** Card shape returned by GET /api/coaches — the Elite Coaches directory listing. Public, unauthenticated. */
+export interface PublicCoachSummary {
+  id: string;
+  name: string;
+  sport: string;
+  city: string | null;
+  isVerified: boolean;
+  avatarUrl: string | null;
+  bannerUrl: string | null;
+  experienceYears: number;
+  pricePerSession: number;
+  rating: number;
+  reviewCount: number;
+}
+
+export interface PublicCoachSportSummary {
+  sport: string;
+  experienceYears: number;
+  pricePerSession: number;
+  isPrimary: boolean;
+}
+
+/** One CoachFeedback row, shaped for display — doubles as both a review and a testimonial quote. */
+export interface PublicCoachTestimonial {
+  id: string;
+  name: string;
+  rating: number;
+  comment: string | null;
+  createdAt: string;
+}
+
+/** Full shape returned by GET /api/coaches/:id — the public coach profile page. Public, unauthenticated. */
+export interface PublicCoachDetail extends PublicCoachSummary {
+  neighborhood: string | null;
+  bio: string | null;
+  skills: string[];
+  sports: PublicCoachSportSummary[];
+  experiences: CoachExperience[];
+  certifications: CoachCertification[];
+  achievements: CoachAchievement[];
+  mediaItems: CoachMediaItem[];
+  facilities: string[];
+  testimonials: PublicCoachTestimonial[];
 }
