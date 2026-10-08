@@ -27,9 +27,11 @@ import {
   CoachSportDto,
   ExperienceDto,
   ProfileHeaderDto,
-  UpdateAddressesDto,
+  UpdateAddressDto,
   UpdateBioDto,
+  UpdateCityDto,
   UpdateMediaCaptionDto,
+  UpdateServiceableAreasDto,
   UpdateSkillsDto,
   UploadMediaDto,
 } from "./dto/coach-profile.dto";
@@ -50,6 +52,15 @@ export class CoachProfileController {
     @Body() body: ProfileHeaderDto,
   ) {
     const profile = await this.service.updateHeader(req.user, body);
+    return this.storage.withProfileUrls(profile);
+  }
+
+  @Patch("city")
+  async updateCity(
+    @Req() req: AuthenticatedRequest,
+    @Body() body: UpdateCityDto,
+  ) {
+    const profile = await this.service.updateCity(req.user, body);
     return this.storage.withProfileUrls(profile);
   }
 
@@ -138,12 +149,21 @@ export class CoachProfileController {
     return this.storage.withProfileUrls(profile);
   }
 
-  @Patch("addresses")
-  async updateAddresses(
+  @Patch("address")
+  async updateAddress(
     @Req() req: AuthenticatedRequest,
-    @Body() body: UpdateAddressesDto,
+    @Body() body: UpdateAddressDto,
   ) {
-    const profile = await this.service.updateAddresses(req.user, body);
+    const profile = await this.service.updateAddress(req.user, body);
+    return this.storage.withProfileUrls(profile);
+  }
+
+  @Patch("serviceable-areas")
+  async updateServiceableAreas(
+    @Req() req: AuthenticatedRequest,
+    @Body() body: UpdateServiceableAreasDto,
+  ) {
+    const profile = await this.service.updateServiceableAreas(req.user, body);
     return this.storage.withProfileUrls(profile);
   }
 

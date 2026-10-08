@@ -27,6 +27,13 @@ export interface Neighborhood {
   sortOrder: number;
 }
 
+/** One neighborhood a coach has marked as a serviceable area. */
+export interface CoachServiceableArea {
+  id: string;
+  neighborhoodId: string;
+  neighborhood: Neighborhood;
+}
+
 /** Minimal public venue entry, for the Elite Coaches directory's Facility filter — not the full authenticated VenueProfile shape. */
 export interface PublicVenue {
   id: string;
@@ -157,18 +164,13 @@ export interface CoachProfile {
   bio: string | null;
   skills: string[];
   isVerified: boolean;
-  primaryAddressStreet: string | null;
-  primaryAddressLocality: string | null;
-  primaryAddressCity: string | null;
-  primaryAddressState: string | null;
-  primaryAddressCountry: string | null;
-  primaryAddressZipcode: string | null;
-  temporaryAddressStreet: string | null;
-  temporaryAddressLocality: string | null;
-  temporaryAddressCity: string | null;
-  temporaryAddressState: string | null;
-  temporaryAddressCountry: string | null;
-  temporaryAddressZipcode: string | null;
+  addressStreet: string | null;
+  addressLocality: string | null;
+  addressCity: string | null;
+  addressState: string | null;
+  addressCountry: string | null;
+  addressZipcode: string | null;
+  serviceableAreas: CoachServiceableArea[];
   sports: CoachSport[];
   experiences: CoachExperience[];
   certifications: CoachCertification[];
@@ -359,7 +361,7 @@ export interface PublicCoachTestimonial {
 
 /** Full shape returned by GET /api/coaches/:id — the public coach profile page. Public, unauthenticated. */
 export interface PublicCoachDetail extends PublicCoachSummary {
-  neighborhood: string | null;
+  neighborhoods: string[];
   bio: string | null;
   skills: string[];
   sports: PublicCoachSportSummary[];

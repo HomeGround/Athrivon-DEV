@@ -70,10 +70,8 @@ model City {
 
 // Admin-curated neighborhood options within a city (dashboard still to
 // come, see the note on CoachAssistantProfile for the same pattern) — used
-// as the Elite Coaches directory's Neighborhood filter. Matching a coach to
-// a neighborhood is done by name against CoachProfile.primaryAddressLocality
-// (free text) rather than a direct FK, since a coach's address is captured
-// as plain text, not linked to this catalog.
+// both as the Elite Coaches directory's Neighborhood filter and as the
+// catalog a coach picks their CoachServiceableArea rows from.
 model Neighborhood {
   id        String   @id @default(cuid())
   cityId    String   @map("city_id")
@@ -83,6 +81,8 @@ model Neighborhood {
   sortOrder Int      @default(0) @map("sort_order")
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
+
+  coachServiceableAreas CoachServiceableArea[]
 
   @@unique([cityId, name])
   @@map("neighborhoods")
@@ -174,19 +174,12 @@ model CoachProfile {
   // coach," independent of CoachFeedback review volume.
   isVerified      Boolean  @default(false) @map("is_verified")
 
-  primaryAddressStreet    String? @map("primary_address_street")
-  primaryAddressLocality  String? @map("primary_address_locality")
-  primaryAddressCity      String? @map("primary_address_city")
-  primaryAddressState     String? @map("primary_address_state")
-  primaryAddressCountry   String? @map("primary_address_country")
-  primaryAddressZipcode   String? @map("primary_address_zipcode")
-
-  temporaryAddressStreet   String? @map("temporary_address_street")
-  temporaryAddressLocality String? @map("temporary_address_locality")
-  temporaryAddressCity     String? @map("temporary_address_city")
-  temporaryAddressState    String? @map("temporary_address_state")
-  temporaryAddressCountry  String? @map("temporary_address_country")
-  temporaryAddressZipcode  String? @map("temporary_address_zipcode")
+  addressStreet   String? @map("address_street")
+  addressLocality String? @map("address_locality")
+  addressCity     String? @map("address_city")
+  addressState    String? @map("address_state")
+  addressCountry  String? @map("address_country")
+  addressZipcode  String? @map("address_zipcode")
 
   sports          CoachSport[]
   experiences     CoachExperience[]
@@ -197,6 +190,7 @@ model CoachProfile {
   programs        CoachProgram[]
   venues          CoachVenue[]
   feedback        CoachFeedback[]
+  serviceableAreas CoachServiceableArea[]
 
   createdAt       DateTime @default(now()) @map("created_at")
   updatedAt       DateTime @updatedAt @map("updated_at")
@@ -333,6 +327,24 @@ model CoachVenue {
 
   @@unique([coachProfileId, venueProfileId])
   @@map("coach_venues")
+}
+
+// The neighborhoods (within the coach's own catalog city) a coach actually
+// provides coaching in — shown in the profile hero and edited as a
+// multi-select in Contact info. Also what the Elite Coaches directory's
+// Neighborhood filter and the public profile's neighborhood badges now
+// match against, replacing the old free-text match against
+// CoachProfile.addressLocality.
+model CoachServiceableArea {
+  id             String       @id @default(cuid())
+  coachProfileId String       @map("coach_profile_id")
+  coachProfile   CoachProfile @relation(fields: [coachProfileId], references: [id], onDelete: Cascade)
+  neighborhoodId String       @map("neighborhood_id")
+  neighborhood   Neighborhood @relation(fields: [neighborhoodId], references: [id], onDelete: Cascade)
+  createdAt      DateTime     @default(now()) @map("created_at")
+
+  @@unique([coachProfileId, neighborhoodId])
+  @@map("coach_serviceable_areas")
 }
 
 model VenueProfile {

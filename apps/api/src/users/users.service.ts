@@ -39,6 +39,10 @@ const userWithProfiles = Prisma.validator<Prisma.UserDefaultArgs>()({
         certifications: { orderBy: { sortOrder: "asc" } },
         achievements: { orderBy: { sortOrder: "asc" } },
         mediaItems: { orderBy: { sortOrder: "asc" } },
+        serviceableAreas: {
+          include: { neighborhood: true },
+          orderBy: { neighborhood: { sortOrder: "asc" } },
+        },
         programs: {
           include: {
             program: {
@@ -219,7 +223,7 @@ export class UsersService {
       data: {
         userId,
         bio: optionalString(metadata.bio),
-        primaryAddressCity: optionalString(metadata.city),
+        addressCity: optionalString(metadata.city),
       },
     });
 
@@ -275,7 +279,7 @@ export class UsersService {
    * single free-text field, so it seeds addressStreet only; the
    * catalog-linked cityId (for structured search) and the rest of the
    * structured address are left for a future profile-editing page, exactly
-   * like CoachProfile.primaryAddressCity vs. cityId today. sportsSupported
+   * like CoachProfile.addressCity vs. cityId today. sportsSupported
    * is matched best-effort by name against the active Sport catalog — a
    * typo or unrecognized sport just doesn't get linked, same
    * fail-soft philosophy as createCoachProfile's certifications.

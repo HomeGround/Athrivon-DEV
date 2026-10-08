@@ -13,7 +13,6 @@ import type {
 
 export interface ProfileHeaderInput {
   headline?: string | null;
-  cityId?: string | null;
 }
 
 export interface SportInput {
@@ -47,6 +46,11 @@ export interface AchievementInput {
 
 export function updateProfileHeader(input: ProfileHeaderInput) {
   return apiFetch<CoachProfile>("/api/coach-profile/header", { method: "PATCH", body: JSON.stringify(input) });
+}
+
+/** The coach's catalog city — edited from Contact info now (it gates the serviceable-areas picker), not the header dialog. */
+export function updateCity(cityId: string | null) {
+  return apiFetch<CoachProfile>("/api/coach-profile/city", { method: "PATCH", body: JSON.stringify({ cityId }) });
 }
 
 export function uploadAvatar(file: File) {
@@ -107,25 +111,26 @@ export interface AddressFields {
   zipcode?: string | null;
 }
 
-export interface AddressesInput {
-  primaryAddressStreet?: string | null;
-  primaryAddressLocality?: string | null;
-  primaryAddressCity?: string | null;
-  primaryAddressState?: string | null;
-  primaryAddressCountry?: string | null;
-  primaryAddressZipcode?: string | null;
-  temporaryAddressStreet?: string | null;
-  temporaryAddressLocality?: string | null;
-  temporaryAddressCity?: string | null;
-  temporaryAddressState?: string | null;
-  temporaryAddressCountry?: string | null;
-  temporaryAddressZipcode?: string | null;
+export interface AddressInput {
+  addressStreet?: string | null;
+  addressLocality?: string | null;
+  addressCity?: string | null;
+  addressState?: string | null;
+  addressCountry?: string | null;
+  addressZipcode?: string | null;
 }
 
-export function updateAddresses(input: AddressesInput) {
-  return apiFetch<CoachProfile>("/api/coach-profile/addresses", {
+export function updateAddress(input: AddressInput) {
+  return apiFetch<CoachProfile>("/api/coach-profile/address", {
     method: "PATCH",
     body: JSON.stringify(input),
+  });
+}
+
+export function updateServiceableAreas(neighborhoodIds: string[]) {
+  return apiFetch<CoachProfile>("/api/coach-profile/serviceable-areas", {
+    method: "PATCH",
+    body: JSON.stringify({ neighborhoodIds }),
   });
 }
 

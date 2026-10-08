@@ -14,8 +14,10 @@ import type {
   CoachSportDto,
   ExperienceDto,
   ProfileHeaderDto,
-  UpdateAddressesDto,
+  UpdateAddressDto,
+  UpdateCityDto,
   UpdateMediaCaptionDto,
+  UpdateServiceableAreasDto,
   UploadMediaDto,
 } from "./dto/coach-profile.dto";
 
@@ -43,26 +45,48 @@ export class CoachProfileService {
   // Header
   // ---------------------------------------------------------------------
 
-  // Only fields present in the request are written — callers (header edit
-  // dialog, contact edit dialog) each own a subset of these fields and must
-  // not clobber the ones they don't show.
   async updateHeader(user: UserWithProfiles, input: ProfileHeaderDto) {
+    const profileId = this.requireCoachProfileId(user);
+
+    return this.prisma.coachProfile.update({
+      where: { id: profileId },
+      data: {
+        ...(input.headline !== undefined && {
+          headline: optionalString(input.headline),
+        }),
+      },
+    });
+  }
+
+  /** Edited from Contact info, not the header dialog — see the note on UpdateCityDto. */
+  async updateCity(user: UserWithProfiles, input: UpdateCityDto) {
     const profileId = this.requireCoachProfileId(user);
 
     if (input.cityId) {
       await this.catalog.requireActiveCity(input.cityId);
     }
 
-    return this.prisma.coachProfile.update({
-      where: { id: profileId },
-      data: {
-        ...(input.cityId !== undefined && {
-          cityId: input.cityId || null,
-        }),
-        ...(input.headline !== undefined && {
-          headline: optionalString(input.headline),
-        }),
-      },
+    return this.prisma.$transaction(async (tx) => {
+      const profile = await tx.coachProfile.update({
+        where: { id: profileId },
+        data: {
+          ...(input.cityId !== undefined && {
+            cityId: input.cityId || null,
+          }),
+        },
+      });
+
+      // Changing (or clearing) the city invalidates any previously picked
+      // serviceable areas — they're scoped to neighborhoods in the old
+      // city's catalog, so stale rows would silently point at the wrong
+      // city rather than reflect a choice the coach made for the new one.
+      if (input.cityId !== undefined) {
+        await tx.coachServiceableArea.deleteMany({
+          where: { coachProfileId: profileId },
+        });
+      }
+
+      return profile;
     });
   }
 
@@ -272,27 +296,62 @@ export class CoachProfileService {
     });
   }
 
-  async updateAddresses(user: UserWithProfiles, input: UpdateAddressesDto) {
+  async updateAddress(user: UserWithProfiles, input: UpdateAddressDto) {
     const profileId = this.requireCoachProfileId(user);
 
     return this.prisma.coachProfile.update({
       where: { id: profileId },
       data: {
-        primaryAddressStreet: optionalString(input.primaryAddressStreet),
-        primaryAddressLocality: optionalString(input.primaryAddressLocality),
-        primaryAddressCity: optionalString(input.primaryAddressCity),
-        primaryAddressState: optionalString(input.primaryAddressState),
-        primaryAddressCountry: optionalString(input.primaryAddressCountry),
-        primaryAddressZipcode: optionalString(input.primaryAddressZipcode),
-        temporaryAddressStreet: optionalString(input.temporaryAddressStreet),
-        temporaryAddressLocality: optionalString(
-          input.temporaryAddressLocality,
-        ),
-        temporaryAddressCity: optionalString(input.temporaryAddressCity),
-        temporaryAddressState: optionalString(input.temporaryAddressState),
-        temporaryAddressCountry: optionalString(input.temporaryAddressCountry),
-        temporaryAddressZipcode: optionalString(input.temporaryAddressZipcode),
+        addressStreet: optionalString(input.addressStreet),
+        addressLocality: optionalString(input.addressLocality),
+        addressCity: optionalString(input.addressCity),
+        addressState: optionalString(input.addressState),
+        addressCountry: optionalString(input.addressCountry),
+        addressZipcode: optionalString(input.addressZipcode),
       },
+    });
+  }
+
+  /** Replaces the coach's full serviceable-areas set in one go — silently drops any id that isn't an active neighborhood in the coach's own catalog city, rather than erroring, since the UI only ever offers that scoped list to begin with. */
+  async updateServiceableAreas(
+    user: UserWithProfiles,
+    input: UpdateServiceableAreasDto,
+  ) {
+    const profileId = this.requireCoachProfileId(user);
+    const profile = await this.prisma.coachProfile.findUniqueOrThrow({
+      where: { id: profileId },
+    });
+
+    const uniqueIds = [...new Set(input.neighborhoodIds)];
+    const validIds =
+      profile.cityId && uniqueIds.length > 0
+        ? (
+            await this.prisma.neighborhood.findMany({
+              where: {
+                id: { in: uniqueIds },
+                isActive: true,
+                cityId: profile.cityId,
+              },
+              select: { id: true },
+            })
+          ).map((row) => row.id)
+        : [];
+
+    await this.prisma.$transaction([
+      this.prisma.coachServiceableArea.deleteMany({
+        where: { coachProfileId: profileId },
+      }),
+      this.prisma.coachServiceableArea.createMany({
+        data: validIds.map((neighborhoodId) => ({
+          coachProfileId: profileId,
+          neighborhoodId,
+        })),
+      }),
+    ]);
+
+    return this.prisma.coachProfile.findUniqueOrThrow({
+      where: { id: profileId },
+      include: { serviceableAreas: { include: { neighborhood: true } } },
     });
   }
 

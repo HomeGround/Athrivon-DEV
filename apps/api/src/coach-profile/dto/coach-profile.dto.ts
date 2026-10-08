@@ -18,7 +18,10 @@ export class ProfileHeaderDto {
   @IsOptional()
   @IsString()
   headline?: string | null;
+}
 
+/** The coach's catalog city — edited from Contact info (it gates which neighborhoods the serviceable-areas picker offers), not the header dialog. */
+export class UpdateCityDto {
   @IsOptional()
   @IsString()
   cityId?: string | null;
@@ -29,54 +32,40 @@ export class UpdateBioDto {
   bio!: string;
 }
 
-export class UpdateAddressesDto {
+export class UpdateAddressDto {
   @IsOptional()
   @IsString()
-  primaryAddressStreet?: string | null;
+  addressStreet?: string | null;
 
   @IsOptional()
   @IsString()
-  primaryAddressLocality?: string | null;
+  addressLocality?: string | null;
 
   @IsOptional()
   @IsString()
-  primaryAddressCity?: string | null;
+  addressCity?: string | null;
 
   @IsOptional()
   @IsString()
-  primaryAddressState?: string | null;
+  addressState?: string | null;
 
   @IsOptional()
   @IsString()
-  primaryAddressCountry?: string | null;
+  addressCountry?: string | null;
 
   @IsOptional()
   @IsString()
-  primaryAddressZipcode?: string | null;
+  addressZipcode?: string | null;
+}
 
-  @IsOptional()
-  @IsString()
-  temporaryAddressStreet?: string | null;
+/** A coach can serve at most 2 neighborhoods — keeps the hero section's badge list short and the directory's filter meaningfully specific. */
+export const MAX_SERVICEABLE_AREAS = 2;
 
-  @IsOptional()
-  @IsString()
-  temporaryAddressLocality?: string | null;
-
-  @IsOptional()
-  @IsString()
-  temporaryAddressCity?: string | null;
-
-  @IsOptional()
-  @IsString()
-  temporaryAddressState?: string | null;
-
-  @IsOptional()
-  @IsString()
-  temporaryAddressCountry?: string | null;
-
-  @IsOptional()
-  @IsString()
-  temporaryAddressZipcode?: string | null;
+export class UpdateServiceableAreasDto {
+  @IsArray()
+  @ArrayMaxSize(MAX_SERVICEABLE_AREAS)
+  @IsString({ each: true })
+  neighborhoodIds!: string[];
 }
 
 export class UpdateSkillsDto {

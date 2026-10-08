@@ -18,6 +18,10 @@ const coachDetailInclude = {
   certifications: { orderBy: { sortOrder: "asc" as const } },
   achievements: { orderBy: { sortOrder: "asc" as const } },
   mediaItems: { orderBy: { sortOrder: "asc" as const } },
+  serviceableAreas: {
+    include: { neighborhood: true },
+    orderBy: { neighborhood: { sortOrder: "asc" as const } },
+  },
   venues: {
     include: {
       venueProfile: { include: { user: { select: { fullName: true } } } },
@@ -75,16 +79,6 @@ export class CoachesService {
   async list(query: ListCoachesQueryDto) {
     const { q, sportId, cityId, neighborhoodId, venueId, sort } = query;
 
-    let neighborhoodName: string | undefined;
-    if (neighborhoodId) {
-      const neighborhood = await this.prisma.neighborhood.findUnique({
-        where: { id: neighborhoodId },
-      });
-      // An unrecognized/inactive id can't match any coach's address text.
-      if (!neighborhood) return [];
-      neighborhoodName = neighborhood.name;
-    }
-
     const coaches = await this.prisma.coachProfile.findMany({
       where: {
         // A coach with no sports configured yet isn't ready to be
@@ -93,11 +87,8 @@ export class CoachesService {
           some: sportId ? { sportId } : {},
         },
         ...(cityId && { cityId }),
-        ...(neighborhoodName && {
-          primaryAddressLocality: {
-            equals: neighborhoodName,
-            mode: "insensitive",
-          },
+        ...(neighborhoodId && {
+          serviceableAreas: { some: { neighborhoodId } },
         }),
         ...(venueId && { venues: { some: { venueProfileId: venueId } } }),
         ...(q && {
@@ -161,7 +152,7 @@ export class CoachesService {
     }
 
     const displaySport = this.pickDisplaySport(coach.sports);
-    const { mediaItems, venues, feedback, ...rest } = coach;
+    const { mediaItems, venues, feedback, serviceableAreas, ...rest } = coach;
     const { avatarUrl, coverImageUrl } = this.storage.withProfileUrls(rest);
 
     const reviewCount = feedback.length;
@@ -176,7 +167,7 @@ export class CoachesService {
       name: coach.user.fullName,
       sport: displaySport.sport.name,
       city: coach.city?.name ?? null,
-      neighborhood: coach.primaryAddressLocality,
+      neighborhoods: serviceableAreas.map((row) => row.neighborhood.name),
       isVerified: coach.isVerified,
       avatarUrl,
       bannerUrl: coverImageUrl,

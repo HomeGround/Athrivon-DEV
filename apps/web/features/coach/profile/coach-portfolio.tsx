@@ -12,7 +12,7 @@ import { ResumeSection } from "./resume-section";
 import { SkillsSection } from "./skills-section";
 import { SportsSection } from "./sports-section";
 import { TestimonialsSection } from "./testimonials-section";
-import type { City, CoachProfile, Sport } from "@/lib/api/types";
+import type { City, CoachProfile, Neighborhood, Sport } from "@/lib/api/types";
 import { VenuesAssociated } from "./venues-associated";
 
 // CSS alone can't reliably match the sidebar's height to the main column:
@@ -30,6 +30,7 @@ export function CoachPortfolio({
   mobile,
   sportOptions,
   cityOptions,
+  neighborhoodOptions,
 }: {
   profile: CoachProfile;
   fullName: string;
@@ -39,6 +40,8 @@ export function CoachPortfolio({
   sportOptions: Sport[];
   /** The platform's active city catalog, for the header's city picker. */
   cityOptions: City[];
+  /** The platform's active neighborhood catalog, scoped client-side to the coach's own city for the serviceable areas picker. */
+  neighborhoodOptions: Neighborhood[];
 }) {
   const mainRef = useRef<HTMLDivElement>(null);
   const [sidebarHeight, setSidebarHeight] = useState<number | null>(null);
@@ -73,6 +76,7 @@ export function CoachPortfolio({
           email={email}
           mobile={mobile}
           cityOptions={cityOptions}
+          neighborhoodOptions={neighborhoodOptions}
         />
         <AboutSection bio={profile.bio} />
         <ResumeSection resumeUrl={profile.resumeUrl} resumeFileName={profile.resumeFileName} />

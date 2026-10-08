@@ -1,6 +1,6 @@
 "use client";
 
-import { Briefcase, ImageIcon, MapPin, Pencil, Star, Trash2 } from "lucide-react";
+import { ImageIcon, MapPin, Pencil, Star, Trash2 } from "lucide-react";
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { useDeleteAction, useSaveAction } from "@/hooks/use-save-action";
 import {
@@ -11,6 +11,7 @@ import {
   uploadCoverImage,
 } from "@/lib/api/coach-profile";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -22,25 +23,10 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { demoStudentsCoachedCount } from "@/mocks/testimonials";
 import { cn, getInitials } from "@/lib/utils";
 import { ContactInfoDialog } from "./contact-info-dialog";
-import type { City, CoachProfile } from "@/lib/api/types";
-
-function currentExperience(profile: CoachProfile) {
-  const ongoing = profile.experiences.filter((experience) => !experience.endDate);
-  if (ongoing.length === 0) return null;
-  return ongoing.sort(
-    (a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime()
-  )[0];
-}
+import type { City, CoachProfile, Neighborhood } from "@/lib/api/types";
 
 function ratingSummary(profile: CoachProfile) {
   const reviewCount = profile.feedback.length;
@@ -56,6 +42,7 @@ export function ProfileHeaderCard({
   email,
   mobile,
   cityOptions,
+  neighborhoodOptions,
 }: {
   profile: CoachProfile;
   fullName: string;
@@ -63,9 +50,10 @@ export function ProfileHeaderCard({
   mobile: string | null;
   /** The platform's active city catalog, for the header's city picker. */
   cityOptions: City[];
+  /** The platform's active neighborhood catalog, scoped client-side to the coach's own city for the serviceable areas picker. */
+  neighborhoodOptions: Neighborhood[];
 }) {
   const [open, setOpen] = useState(false);
-  const currentJob = currentExperience(profile);
   const rating = ratingSummary(profile);
 
   return (
@@ -84,7 +72,6 @@ export function ProfileHeaderCard({
 
         <EditHeaderDialog
           profile={profile}
-          cityOptions={cityOptions}
           open={open}
           onOpenChange={setOpen}
         >
@@ -117,32 +104,28 @@ export function ProfileHeaderCard({
             )}
 
             <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 pt-1 text-sm text-muted-foreground">
-              {profile.primaryAddressCity && (
+              {profile.addressCity && (
                 <span className="flex items-center gap-1">
                   <MapPin className="size-3.5" />
-                  {profile.primaryAddressCity}
+                  {profile.addressCity}
                 </span>
               )}
-              {profile.primaryAddressCity && <span aria-hidden>·</span>}
+              {profile.addressCity && <span aria-hidden>·</span>}
               <ContactInfoDialog
                 email={email}
                 mobile={mobile}
-                primaryAddress={{
-                  street: profile.primaryAddressStreet,
-                  locality: profile.primaryAddressLocality,
-                  city: profile.primaryAddressCity,
-                  state: profile.primaryAddressState,
-                  country: profile.primaryAddressCountry,
-                  zipcode: profile.primaryAddressZipcode,
+                address={{
+                  street: profile.addressStreet,
+                  locality: profile.addressLocality,
+                  city: profile.addressCity,
+                  state: profile.addressState,
+                  country: profile.addressCountry,
+                  zipcode: profile.addressZipcode,
                 }}
-                temporaryAddress={{
-                  street: profile.temporaryAddressStreet,
-                  locality: profile.temporaryAddressLocality,
-                  city: profile.temporaryAddressCity,
-                  state: profile.temporaryAddressState,
-                  country: profile.temporaryAddressCountry,
-                  zipcode: profile.temporaryAddressZipcode,
-                }}
+                cityId={profile.cityId}
+                cityOptions={cityOptions}
+                neighborhoodOptions={neighborhoodOptions}
+                serviceableAreaIds={profile.serviceableAreas.map((area) => area.neighborhoodId)}
               />
             </div>
 
@@ -172,19 +155,24 @@ export function ProfileHeaderCard({
             </p>
           </div>
 
-          {currentJob && (
-            <div className="flex items-center gap-3 sm:w-64 sm:shrink-0">
-              <div className="flex size-10 shrink-0 items-center justify-center rounded-md bg-muted">
-                <Briefcase className="size-5 text-muted-foreground" />
+          <div className="space-y-1.5 sm:w-64 sm:shrink-0">
+            <p className="text-xs font-medium text-muted-foreground">Serviceable areas</p>
+            {profile.serviceableAreas.length > 0 ? (
+              <div className="flex flex-wrap gap-1.5">
+                {/* A coach can select at most MAX_SERVICEABLE_AREAS (2) — this
+                    slice is a display-only safety net, not where the limit is enforced. */}
+                {profile.serviceableAreas.slice(0, 2).map((area) => (
+                  <Badge key={area.id} variant="secondary">
+                    {area.neighborhood.name}
+                  </Badge>
+                ))}
               </div>
-              <div>
-                <p className="text-sm font-semibold text-foreground">
-                  {currentJob.organization}
-                </p>
-                <p className="text-xs text-muted-foreground">{currentJob.title}</p>
-              </div>
-            </div>
-          )}
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                Not set — add via Contact info.
+              </p>
+            )}
+          </div>
         </div>
       </div>
     </div>
@@ -289,13 +277,11 @@ function ImageUploadField({
 
 function EditHeaderDialog({
   profile,
-  cityOptions,
   open,
   onOpenChange,
   children,
 }: {
   profile: CoachProfile;
-  cityOptions: City[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
   children: React.ReactNode;
@@ -303,7 +289,6 @@ function EditHeaderDialog({
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [coverFile, setCoverFile] = useState<File | null>(null);
   const [headline, setHeadline] = useState(profile.headline ?? "");
-  const [cityId, setCityId] = useState(profile.cityId ?? "");
   const { saving, error, save } = useSaveAction(() => onOpenChange(false));
   const { deletingId, remove } = useDeleteAction("Remove this image?");
 
@@ -313,7 +298,7 @@ function EditHeaderDialog({
       Promise.all([
         avatarFile ? uploadAvatar(avatarFile) : null,
         coverFile ? uploadCoverImage(coverFile) : null,
-        updateProfileHeader({ headline: headline || null, cityId: cityId || null }),
+        updateProfileHeader({ headline: headline || null }),
       ])
     );
   }
@@ -355,28 +340,6 @@ function EditHeaderDialog({
               value={headline}
               onChange={(event) => setHeadline(event.target.value)}
             />
-          </div>
-
-          <div className="space-y-2">
-            <Label>City</Label>
-            <Select
-              value={cityId}
-              onValueChange={(value) => setCityId(value ?? "")}
-              // base-ui's Select.Value shows the raw cityId in the trigger
-              // unless `items` is given to look the label up from.
-              items={cityOptions.map((option) => ({ value: option.id, label: option.name }))}
-            >
-              <SelectTrigger className="h-11 w-full justify-between">
-                <SelectValue placeholder="Select a city" />
-              </SelectTrigger>
-              <SelectContent>
-                {cityOptions.map((option) => (
-                  <SelectItem key={option.id} value={option.id}>
-                    {option.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
           </div>
 
           {error && <p className="text-xs font-medium text-destructive">{error}</p>}

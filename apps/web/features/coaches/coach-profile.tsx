@@ -142,7 +142,7 @@ export function CoachProfile() {
             </p>
             <p className="mt-1 flex items-center gap-1 text-sm text-muted-foreground">
               <MapPin className="size-4" />
-              {[coach.neighborhood, coach.city].filter(Boolean).join(", ") || "Location not set"}
+              {[...coach.neighborhoods, coach.city].filter(Boolean).join(", ") || "Location not set"}
             </p>
           </div>
 
