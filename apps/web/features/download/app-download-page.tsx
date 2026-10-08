@@ -1,11 +1,10 @@
 "use client";
 
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, BellRing, Check } from "lucide-react";
 import { motion } from "motion/react";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { cn } from "@/lib/utils";
-import { AppStoreButton } from "./app-store-button";
-import { PlayStoreButton } from "./play-store-button";
 import { CanvasRevealEffect } from "./canvas-reveal-effect";
 
 interface AppDownloadPageProps {
@@ -14,6 +13,7 @@ interface AppDownloadPageProps {
 
 export const AppDownloadPage = ({ className }: AppDownloadPageProps) => {
   const router = useRouter();
+  const [notifyMe, setNotifyMe] = useState(false);
 
   return (
     <div className={cn("flex w-[100%] flex-col min-h-screen bg-black relative", className)}>
@@ -58,25 +58,43 @@ export const AppDownloadPage = ({ className }: AppDownloadPageProps) => {
               <img src="/logo.svg" alt="Athrivon" className="size-20" />
             </div>
 
-            <div className="space-y-3">
+            <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 py-1.5 text-xs font-semibold uppercase tracking-wider text-white/70">
+              <span className="relative flex size-2">
+                <span className="absolute inline-flex size-full animate-ping rounded-full bg-[#1944F1] opacity-75" />
+                <span className="relative inline-flex size-2 rounded-full bg-[#1944F1]" />
+              </span>
+              Coming soon
+            </div>
+
+            <div className="space-y-4">
               <h1 className="text-[2.5rem] font-bold leading-[1.1] tracking-tight text-white">
-                Download Athrivon Now
+                We&apos;re Getting Ready to Launch!
               </h1>
-              <p className="text-lg font-light text-white/60">
-                Book sessions, track your progress, and train with elite coaches.
+              <p className="text-lg font-light leading-relaxed text-white/60">
+                The Athrivon app is currently in development. We&apos;re working behind the
+                scenes to create an experience that helps you{" "}
+                <span className="text-white/90">discover. connect. train. play.</span>
               </p>
             </div>
 
-            <div className="flex flex-col items-center justify-center gap-3 sm:flex-row">
-              <a href="#" className="w-full sm:w-auto">
-                <AppStoreButton className="w-full sm:w-48" />
-              </a>
-              <a href="#" className="w-full sm:w-auto">
-                <PlayStoreButton className="w-full sm:w-48" />
-              </a>
-            </div>
-
-            <p className="pt-4 text-sm text-white/40">Available for iOS and Android.</p>
+            <button
+              type="button"
+              onClick={() => setNotifyMe(true)}
+              disabled={notifyMe}
+              className="group relative mx-auto inline-flex items-center gap-2.5 overflow-hidden rounded-full bg-[#1944F1] px-8 py-3.5 text-sm font-semibold text-white shadow-lg shadow-[#1944F1]/30 transition-all duration-300 hover:scale-105 hover:shadow-xl hover:shadow-[#1944F1]/50 disabled:hover:scale-100"
+            >
+              {notifyMe ? (
+                <Check className="relative z-10 size-4" />
+              ) : (
+                <BellRing className="relative z-10 size-4" />
+              )}
+              <span className="relative z-10">
+                {notifyMe ? "We'll notify you!" : "Stay Tuned"}
+              </span>
+              {!notifyMe && (
+                <div className="absolute inset-0 -translate-x-[200%] bg-gradient-to-r from-transparent via-white/25 to-transparent transition-transform duration-700 group-hover:translate-x-[200%]" />
+              )}
+            </button>
           </motion.div>
         </div>
       </div>
