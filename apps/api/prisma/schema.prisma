@@ -83,9 +83,33 @@ model Neighborhood {
   updatedAt DateTime @updatedAt @map("updated_at")
 
   coachServiceableAreas CoachServiceableArea[]
+  communities           Community[]
 
   @@unique([cityId, name])
   @@map("neighborhoods")
+}
+
+// Admin-curated residential communities/apartment complexes within a
+// neighborhood (e.g. "Rajapushpa Green Dale" within Tellapur) — catalog data
+// only for now. A coach's affiliation with a community is meant to be
+// created automatically once a student/athlete books a session with them
+// at their registered community, not picked directly by the coach — that
+// requires a booking/session system, which doesn't exist yet (planned for
+// the mobile app phase; see the pending-relations note). No CoachCommunity
+// link or Elite Coaches "Facility" filter rewire exists yet — this model is
+// intentionally just the catalog.
+model Community {
+  id             String       @id @default(cuid())
+  neighborhoodId String       @map("neighborhood_id")
+  neighborhood   Neighborhood @relation(fields: [neighborhoodId], references: [id], onDelete: Cascade)
+  name           String
+  isActive       Boolean      @default(true) @map("is_active")
+  sortOrder      Int          @default(0) @map("sort_order")
+  createdAt      DateTime     @default(now()) @map("created_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
+
+  @@unique([neighborhoodId, name])
+  @@map("communities")
 }
 
 model User {
