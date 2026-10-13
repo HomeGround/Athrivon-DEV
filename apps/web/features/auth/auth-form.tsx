@@ -421,7 +421,7 @@ export function AuthForm() {
                 <>
                   {isSignup && (
                     <div className="mb-6 space-y-2 text-left">
-                      <Label>I&apos;m joining as</Label>
+                      <Label required>I&apos;m joining as</Label>
                       <Select value={role} onValueChange={(value) => handleRoleChange(value as Role)}>
                         <SelectTrigger className="h-11! w-full justify-between">
                           <SelectValue />
@@ -615,7 +615,9 @@ function AuthField({
 
   return (
     <div className="space-y-2">
-      <Label htmlFor={field.name}>{label}</Label>
+      <Label htmlFor={field.name} required={required}>
+        {label}
+      </Label>
       {field.type === "textarea" ? (
         <Textarea
           id={field.name}
