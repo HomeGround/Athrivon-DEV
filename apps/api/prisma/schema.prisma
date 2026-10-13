@@ -171,6 +171,7 @@ model AthleteProfile {
   emergencyPhone   String?   @map("emergency_phone")
 
   feedback         CoachFeedback[]
+  coaches          AthleteCoach[]
 
   createdAt        DateTime  @default(now()) @map("created_at")
   updatedAt        DateTime  @updatedAt @map("updated_at")
@@ -215,6 +216,7 @@ model CoachProfile {
   venues          CoachVenue[]
   feedback        CoachFeedback[]
   serviceableAreas CoachServiceableArea[]
+  athletes        AthleteCoach[]
 
   createdAt       DateTime @default(now()) @map("created_at")
   updatedAt       DateTime @updatedAt @map("updated_at")
@@ -369,6 +371,28 @@ model CoachServiceableArea {
 
   @@unique([coachProfileId, neighborhoodId])
   @@map("coach_serviceable_areas")
+}
+
+// Many-to-many: an athlete can train under multiple coaches, and a coach
+// can tutor multiple athletes. Deliberately just the pairing for now — no
+// venue/facility reference here, since "which facility did this pairing
+// train at" belongs to a future booking/session model (which will carry
+// athleteProfileId + coachProfileId + venueProfileId/communityId together
+// per session) rather than a static fact about the athlete-coach
+// relationship itself. Combined with CoachVenue, this is the piece that
+// lets "coach to facility via an athlete" be resolved once that booking
+// model exists, without a redundant three-way join table guessed at ahead
+// of time. No creation flow/API/UI wired up yet — schema only.
+model AthleteCoach {
+  id               String         @id @default(cuid())
+  athleteProfileId String         @map("athlete_profile_id")
+  athleteProfile   AthleteProfile @relation(fields: [athleteProfileId], references: [id], onDelete: Cascade)
+  coachProfileId   String         @map("coach_profile_id")
+  coachProfile     CoachProfile   @relation(fields: [coachProfileId], references: [id], onDelete: Cascade)
+  createdAt        DateTime       @default(now()) @map("created_at")
+
+  @@unique([athleteProfileId, coachProfileId])
+  @@map("athlete_coaches")
 }
 
 model VenueProfile {
