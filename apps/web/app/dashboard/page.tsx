@@ -1,18 +1,23 @@
 import { Trophy } from "lucide-react";
 import { redirect } from "next/navigation";
 import { LogoutButton } from "@/features/dashboard/logout-button";
+import { VenueDashboardOverview } from "@/features/venue/dashboard/venue-dashboard-overview";
 import { requireUser } from "@/lib/auth/session";
 
-// Athletes, coaches, and venues land on My Profile by default — this route
-// only remains as the generic post-login landing spot for roles that don't
-// have a dashboard yet.
+// Athletes and coaches land on My Profile by default — this route only
+// remains as the generic post-login landing spot for roles that don't have
+// a dashboard yet. Venues get a real overview page here instead (mock data
+// until a booking/session system exists to back it for real).
 export default async function DashboardPage() {
   const user = await requireUser();
 
+  if (user.role === "VENUE" && user.venueProfile) {
+    return <VenueDashboardOverview fullName={user.fullName} email={user.email} />;
+  }
+
   if (
     (user.role === "ATHLETE" && user.athleteProfiles.some((profile) => profile.isSelf)) ||
-    (user.role === "COACH" && user.coachProfile) ||
-    (user.role === "VENUE" && user.venueProfile)
+    (user.role === "COACH" && user.coachProfile)
   ) {
     redirect("/dashboard/profile");
   }

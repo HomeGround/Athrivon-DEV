@@ -32,6 +32,23 @@ const reasons = [
   },
 ];
 
+function ReasonCardBody({ reason }: { reason: (typeof reasons)[number] }) {
+  return (
+    <div className="row-start-1 row-span-2 flex h-full flex-col items-center justify-center gap-4 px-4 pt-8 text-center">
+      <reason.icon className="h-10 w-10 text-foreground" />
+      <h3 className="text-xl font-semibold text-foreground">{reason.title}</h3>
+      <p className="text-sm font-semibold uppercase tracking-wide text-[#1944F1]">
+        {reason.tagline}
+      </p>
+      <p className="text-base text-muted-foreground md:text-lg">{reason.description}</p>
+      <span className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-[#1944F1] transition-transform group-hover:translate-x-1">
+        Learn more
+        <ArrowRight className="size-4" />
+      </span>
+    </div>
+  );
+}
+
 export function WhyUsSection() {
   return (
     <section
@@ -44,26 +61,8 @@ export function WhyUsSection() {
       <div className="mt-12 flex w-full flex-wrap items-center justify-center gap-10 xl:gap-14">
         {reasons.map((reason) => (
           <Link key={reason.title} href={reason.href} className="group block">
-            <GlowCard
-              glowColor={reason.glowColor}
-              className="xl:w-80 2xl:w-[22rem]"
-            >
-              <div className="row-start-1 row-span-2 flex h-full flex-col items-center justify-center gap-4 px-4 pt-8 text-center">
-                <reason.icon className="h-10 w-10 text-foreground" />
-                <h3 className="text-xl font-semibold text-foreground">
-                  {reason.title}
-                </h3>
-                <p className="text-sm font-semibold uppercase tracking-wide text-[#1944F1]">
-                  {reason.tagline}
-                </p>
-                <p className="text-base text-muted-foreground md:text-lg">
-                  {reason.description}
-                </p>
-                <span className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-[#1944F1] transition-transform group-hover:translate-x-1">
-                  Learn more
-                  <ArrowRight className="size-4" />
-                </span>
-              </div>
+            <GlowCard glowColor={reason.glowColor} className="xl:w-80 2xl:w-[22rem]">
+              <ReasonCardBody reason={reason} />
             </GlowCard>
           </Link>
         ))}

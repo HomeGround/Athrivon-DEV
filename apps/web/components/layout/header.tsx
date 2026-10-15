@@ -4,6 +4,7 @@ import {
   Building2,
   CalendarClock,
   ChevronDown,
+  LayoutDashboard,
   LogOut,
   type LucideIcon,
   Menu,
@@ -50,6 +51,7 @@ const coachNavItems = [
 ];
 
 const venueNavItems = [
+  { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { label: "My Profile", href: "/dashboard/profile", icon: UserRound },
   { label: "Manage Facilities/Amenities", href: "/dashboard/facilities", icon: Building2 },
 ];

@@ -8,11 +8,19 @@ export function CoachesPage() {
       title="Coach. Develop. Inspire."
       subtitle="Build a coaching career on your own terms."
       intro={
-        <p>
-          Great coaches are at the heart of athlete development. Athrivon gives
-          freelance coaches a platform to build a real coaching career — on
-          their own terms.
-        </p>
+        <>
+          <p>
+            Great coaches are at the heart of athlete development. Athrivon gives
+            freelance coaches a platform to build a real coaching career — on
+            their own terms.
+          </p>
+          <video
+            controls
+            playsInline
+            className="aspect-video w-full rounded-2xl bg-black"
+            src="/videos/why-athrivon-coach.mp4"
+          />
+        </>
       }
       sections={[
         {
