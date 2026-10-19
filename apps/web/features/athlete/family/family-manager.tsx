@@ -13,7 +13,17 @@ import { SectionCard } from "@/features/dashboard/section-card";
 import { ChildProfileFormDialog } from "./child-profile-form-dialog";
 
 /** Top-level page content for /dashboard/family — only reachable by parent accounts (see requireAthleteUser + the redirect in the page itself). */
-export function FamilyManager({ childProfiles }: { childProfiles: AthleteProfile[] }) {
+export function FamilyManager({
+  childProfiles,
+  parentMobile,
+  parentCommunityVenueName,
+}: {
+  childProfiles: AthleteProfile[];
+  /** The parent account's own mobile number — defaults a new child's emergency contact number. */
+  parentMobile: string | null;
+  /** The parent account's own community/venue name — defaults a new child's, since a child trains wherever the parent already listed. */
+  parentCommunityVenueName: string | null;
+}) {
   const [addOpen, setAddOpen] = useState(false);
   const [editing, setEditing] = useState<AthleteProfile | null>(null);
   const { deletingId, requestDelete, dialogProps } = useConfirmDeleteAction(
@@ -72,6 +82,9 @@ export function FamilyManager({ childProfiles }: { childProfiles: AthleteProfile
                   </Avatar>
                   <div>
                     <p className="text-sm font-medium text-foreground">{profile.fullName}</p>
+                    {profile.headline && (
+                      <p className="text-xs text-muted-foreground">{profile.headline}</p>
+                    )}
                     {profile.gender && (
                       <p className="text-xs text-muted-foreground">{profile.gender}</p>
                     )}
@@ -107,12 +120,16 @@ export function FamilyManager({ childProfiles }: { childProfiles: AthleteProfile
         open={addOpen}
         onOpenChange={setAddOpen}
         editing={null}
+        parentMobile={parentMobile}
+        parentCommunityVenueName={parentCommunityVenueName}
       />
       <ChildProfileFormDialog
         key={editing?.id ?? "edit-child"}
         open={editing !== null}
         onOpenChange={(open) => !open && setEditing(null)}
         editing={editing}
+        parentMobile={parentMobile}
+        parentCommunityVenueName={parentCommunityVenueName}
       />
       <ConfirmDialog {...dialogProps} />
     </div>

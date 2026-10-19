@@ -9,5 +9,11 @@ export default async function FamilyPage() {
   // note on User.isParent in schema.prisma.
   if (!user.isParent) redirect("/dashboard/profile");
 
-  return <FamilyManager childProfiles={user.childProfiles} />;
+  return (
+    <FamilyManager
+      childProfiles={user.childProfiles}
+      parentMobile={user.mobile}
+      parentCommunityVenueName={user.selfProfile.communityVenueName}
+    />
+  );
 }
