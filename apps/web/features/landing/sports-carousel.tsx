@@ -71,6 +71,12 @@ const slides: Slide[] = [
   },
 ];
 
+// PRE-LAUNCH: tapping a slide no longer navigates to the (hidden) Elite
+// Coaches directory pre-filtered by sport — the carousel stays browsable
+// (drag/swipe untouched), just non-clickable. Flip to false to restore.
+// See PRE_LAUNCH_CHANGES.md.
+const PRE_LAUNCH_DISABLE_SPORT_CLICK = true;
+
 // Shared by each Card's own transform and the tap hit-test below, so both
 // agree on how far a slide has drifted from the centered position.
 function computeOffset(index: number, total: number, p: number) {
@@ -189,6 +195,7 @@ const SportsCarousel = () => {
       )[0];
 
     if (!hit) return;
+    if (PRE_LAUNCH_DISABLE_SPORT_CLICK) return;
     router.push(`/coaches?sport=${encodeURIComponent(slides[hit.index].title)}`);
   };
 

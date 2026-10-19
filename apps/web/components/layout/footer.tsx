@@ -12,11 +12,12 @@ interface FooterSection {
 	links: FooterLink[];
 }
 
+// PRE-LAUNCH: "Find a Coach" removed from Platform — the Elite Coaches
+// directory isn't ready to promote yet. See PRE_LAUNCH_CHANGES.md.
 const footerLinks: FooterSection[] = [
 	{
 		label: 'Platform',
 		links: [
-			{ title: 'Find a Coach', href: '/coaches' },
 			{ title: 'Program Enquiry', href: '/enquiry' },
 		],
 	},
@@ -29,10 +30,10 @@ const footerLinks: FooterSection[] = [
 	},
 ];
 
+// PRE-LAUNCH: Privacy Policy/Terms of Service removed — both were already
+// dead "#" links with no real page behind them. See PRE_LAUNCH_CHANGES.md.
 const legalLinks: FooterLink[] = [
 	{ title: 'About Us', href: '/about' },
-	{ title: 'Privacy Policy', href: '#' },
-	{ title: 'Terms of Service', href: '#' },
 ];
 
 export function Footer() {

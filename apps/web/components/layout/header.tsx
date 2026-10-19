@@ -45,9 +45,22 @@ const filterTriggerClassName =
 const ALL_SPORTS = "All Sports";
 const ALL_CITIES = "All Cities";
 
+// PRE-LAUNCH: hides the header's sport/city search bar everywhere, for
+// everyone — the Elite Coaches directory isn't ready to promote yet. Flip
+// to false to restore the original per-route/per-role behavior below. See
+// PRE_LAUNCH_CHANGES.md.
+const PRE_LAUNCH_HIDE_HEADER_SEARCH = true;
+
+// PRE-LAUNCH: "My Sessions" hidden from the coach nav — the page and its
+// functionality at /dashboard/sessions are untouched, just not linked from
+// here yet. Flip to false to restore. See PRE_LAUNCH_CHANGES.md.
+const PRE_LAUNCH_HIDE_COACH_SESSIONS_NAV = true;
+
 const coachNavItems = [
   { label: "My Profile", href: "/dashboard/profile", icon: UserRound },
-  { label: "My Sessions", href: "/dashboard/sessions", icon: CalendarClock },
+  ...(PRE_LAUNCH_HIDE_COACH_SESSIONS_NAV
+    ? []
+    : [{ label: "My Sessions", href: "/dashboard/sessions", icon: CalendarClock }]),
 ];
 
 const venueNavItems = [
@@ -140,7 +153,8 @@ export function Header() {
   // the session is still loading: `isCoach` reads as false until then, so
   // without this a coach would see the bar flash on before disappearing on
   // every navigation/hard refresh.
-  const hideSearchBar = isCoachesPage || isCoach || authLoading;
+  const hideSearchBar =
+    PRE_LAUNCH_HIDE_HEADER_SEARCH || isCoachesPage || isCoach || authLoading;
   // Carry the header's sport/city selection through to the Elite Coaches
   // page as query params so it opens pre-filtered (see CoachDirectory).
   const ctaHref = (() => {
