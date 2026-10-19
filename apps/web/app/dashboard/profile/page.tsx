@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { AthleteProfileCard } from "@/features/athlete/profile/athlete-profile-card";
 import { CoachPortfolio } from "@/features/coach/profile/coach-portfolio";
 import { VenuePortfolio } from "@/features/venue/profile/venue-portfolio";
-import { fetchCities, fetchNeighborhoods, fetchSports } from "@/lib/api/catalog";
+import { fetchCities, fetchCommunities, fetchNeighborhoods, fetchSports } from "@/lib/api/catalog";
 import { requireUser } from "@/lib/auth/session";
 
 // One route serves every role's profile page — branching here (rather than
@@ -10,11 +10,12 @@ import { requireUser } from "@/lib/auth/session";
 // fetch+redirect) avoids double-fetching the current user just to figure
 // out which portfolio to render.
 export default async function ProfilePage() {
-  const [user, sportOptions, cityOptions, neighborhoodOptions] = await Promise.all([
+  const [user, sportOptions, cityOptions, neighborhoodOptions, communityOptions] = await Promise.all([
     requireUser(),
     fetchSports(),
     fetchCities(),
     fetchNeighborhoods(),
+    fetchCommunities(),
   ]);
 
   if (user.role === "ATHLETE") {
@@ -27,6 +28,7 @@ export default async function ProfilePage() {
           mobile={user.mobile}
           isParent={user.isParent}
           childCount={user.athleteProfiles.length - 1}
+          communityOptions={communityOptions}
         />
       );
     }

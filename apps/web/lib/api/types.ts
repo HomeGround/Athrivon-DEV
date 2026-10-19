@@ -27,6 +27,14 @@ export interface Neighborhood {
   sortOrder: number;
 }
 
+export interface Community {
+  id: string;
+  neighborhoodId: string;
+  name: string;
+  isActive: boolean;
+  sortOrder: number;
+}
+
 /** One neighborhood a coach has marked as a serviceable area. */
 export interface CoachServiceableArea {
   id: string;
@@ -293,6 +301,8 @@ export interface AthleteProfile {
   isSelf: boolean;
   fullName: string;
   avatarUrl: string | null;
+  coverImageUrl: string | null;
+  headline: string | null;
   dateOfBirth: string | null;
   gender: string | null;
   addressStreet: string | null;

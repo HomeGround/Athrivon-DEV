@@ -150,11 +150,20 @@ export class StorageService {
     };
   }
 
-  /** Athlete-profile equivalent of withProfileUrls — just a single avatarPath, no cover/resume. */
-  withAthleteProfileUrl<T extends { avatarPath: string | null }>(
+  /** Athlete-profile equivalent of withProfileUrls — avatarPath + coverImagePath, no resume. */
+  withAthleteProfileUrl<
+    T extends { avatarPath: string | null; coverImagePath: string | null },
+  >(
     profile: T,
-  ): Omit<T, "avatarPath"> & { avatarUrl: string | null } {
-    const { avatarPath, ...rest } = profile;
-    return { ...rest, avatarUrl: this.buildPublicUrl(avatarPath) };
+  ): Omit<T, "avatarPath" | "coverImagePath"> & {
+    avatarUrl: string | null;
+    coverImageUrl: string | null;
+  } {
+    const { avatarPath, coverImagePath, ...rest } = profile;
+    return {
+      ...rest,
+      avatarUrl: this.buildPublicUrl(avatarPath),
+      coverImageUrl: this.buildPublicUrl(coverImagePath),
+    };
   }
 }

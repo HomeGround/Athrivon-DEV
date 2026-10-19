@@ -1,7 +1,7 @@
 "use client";
 
-import { ImageIcon, MapPin, Pencil, Star, Trash2 } from "lucide-react";
-import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
+import { MapPin, Pencil, Star } from "lucide-react";
+import { useState, type FormEvent } from "react";
 import { useDeleteAction, useSaveAction } from "@/hooks/use-save-action";
 import {
   deleteAvatar,
@@ -23,8 +23,9 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ImageUploadField } from "@/features/dashboard/image-upload-field";
 import { demoStudentsCoachedCount } from "@/mocks/testimonials";
-import { cn, getInitials } from "@/lib/utils";
+import { getInitials } from "@/lib/utils";
 import { ContactInfoDialog } from "./contact-info-dialog";
 import type { City, CoachProfile, Neighborhood } from "@/lib/api/types";
 
@@ -175,102 +176,6 @@ export function ProfileHeaderCard({
           </div>
         </div>
       </div>
-    </div>
-  );
-}
-
-const IMAGE_ACCEPT = "image/jpeg,image/png,image/webp";
-const IMAGE_MAX_BYTES = 10 * 1024 * 1024;
-
-function validateImageFile(file: File): string | null {
-  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-    return "Only JPEG, PNG, or WEBP images are allowed";
-  }
-  if (file.size > IMAGE_MAX_BYTES) {
-    return "Image must be 10MB or smaller";
-  }
-  return null;
-}
-
-function ImageUploadField({
-  id,
-  label,
-  currentUrl,
-  previewClassName,
-  onFileSelected,
-  onRemove,
-  removing,
-}: {
-  id: string;
-  label: string;
-  currentUrl: string | null;
-  previewClassName: string;
-  onFileSelected: (file: File | null) => void;
-  onRemove?: () => void;
-  removing?: boolean;
-}) {
-  const [preview, setPreview] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  // Revoke the object URL when it's replaced or the dialog unmounts, so we
-  // don't leak blob references for images the user picked but never saved.
-  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
-
-  function handleChange(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0] ?? null;
-
-    if (!file) {
-      setPreview(null);
-      setError(null);
-      onFileSelected(null);
-      return;
-    }
-
-    const validationError = validateImageFile(file);
-    if (validationError) {
-      setError(validationError);
-      onFileSelected(null);
-      event.target.value = "";
-      return;
-    }
-
-    setError(null);
-    setPreview(URL.createObjectURL(file));
-    onFileSelected(file);
-  }
-
-  const displayUrl = preview ?? currentUrl;
-
-  return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between">
-        <Label htmlFor={id}>{label}</Label>
-        {currentUrl && onRemove && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="h-6 gap-1 px-2 text-xs text-destructive hover:text-destructive"
-            disabled={removing}
-            onClick={onRemove}
-          >
-            <Trash2 className="size-3.5" />
-            {removing ? "Removing…" : "Remove"}
-          </Button>
-        )}
-      </div>
-
-      {displayUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={displayUrl} alt="" className={previewClassName} />
-      ) : (
-        <div className={cn(previewClassName, "flex items-center justify-center bg-muted text-muted-foreground")}>
-          <ImageIcon className="size-6" />
-        </div>
-      )}
-
-      <Input id={id} type="file" accept={IMAGE_ACCEPT} onChange={handleChange} />
-      {error && <p className="text-xs font-medium text-destructive">{error}</p>}
     </div>
   );
 }

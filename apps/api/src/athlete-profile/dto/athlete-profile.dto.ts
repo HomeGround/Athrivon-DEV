@@ -48,6 +48,10 @@ export class UpdateAthleteProfileDto {
 
   @IsOptional()
   @IsString()
+  headline?: string | null;
+
+  @IsOptional()
+  @IsString()
   cityId?: string | null;
 
   @IsOptional()

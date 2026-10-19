@@ -90,4 +90,31 @@ export class AthleteProfileController {
     const profile = await this.service.removeAvatar(req.user, profileId);
     return this.storage.withAthleteProfileUrl(profile);
   }
+
+  @Post(":profileId/cover")
+  @UseInterceptors(
+    FileInterceptor("file", { limits: UPLOAD_INTERCEPTOR_LIMITS }),
+  )
+  async uploadCoverImage(
+    @Req() req: AuthenticatedRequest,
+    @Param("profileId") profileId: string,
+    @UploadedFile() file?: Express.Multer.File,
+  ) {
+    validateUploadFile(file, IMAGE_MIME_TYPES);
+    const profile = await this.service.uploadCoverImage(
+      req.user,
+      profileId,
+      file,
+    );
+    return this.storage.withAthleteProfileUrl(profile);
+  }
+
+  @Delete(":profileId/cover")
+  async removeCoverImage(
+    @Req() req: AuthenticatedRequest,
+    @Param("profileId") profileId: string,
+  ) {
+    const profile = await this.service.removeCoverImage(req.user, profileId);
+    return this.storage.withAthleteProfileUrl(profile);
+  }
 }

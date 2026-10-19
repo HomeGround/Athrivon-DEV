@@ -1,4 +1,4 @@
-import type { City, Neighborhood, PublicVenue, Sport } from "./types";
+import type { City, Community, Neighborhood, PublicVenue, Sport } from "./types";
 
 // Public, unauthenticated endpoints — safe to call from a Server Component
 // or the browser. Mirrors the URL resolution in lib/auth/session.ts: prefer
@@ -29,6 +29,13 @@ export async function fetchNeighborhoods(): Promise<Neighborhood[]> {
   const response = await fetch(`${API_URL}/api/neighborhoods`, { cache: "no-store" });
   if (!response.ok) throw new Error("Failed to load neighborhoods");
   return response.json() as Promise<Neighborhood[]>;
+}
+
+/** All active communities (apartment complexes etc.) across every neighborhood — a flat catalog for the "Community/Venue name" picker. */
+export async function fetchCommunities(): Promise<Community[]> {
+  const response = await fetch(`${API_URL}/api/communities`, { cache: "no-store" });
+  if (!response.ok) throw new Error("Failed to load communities");
+  return response.json() as Promise<Community[]>;
 }
 
 /** Minimal public venue list, for the Elite Coaches directory's Facility filter. */

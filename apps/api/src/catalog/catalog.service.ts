@@ -27,6 +27,14 @@ export class CatalogService {
     });
   }
 
+  /** All active communities (apartment complexes etc.) across every neighborhood — a flat catalog for free-text-with-suggestions pickers, same pattern as listNeighborhoods. */
+  listCommunities() {
+    return this.prisma.community.findMany({
+      where: { isActive: true },
+      orderBy: { name: "asc" },
+    });
+  }
+
   /** Minimal public venue directory, for the Elite Coaches "Facility" filter — name comes from the venue account's User.fullName, same join CoachProfile/VenueProfile already need for their own display name. */
   async listVenues() {
     const venues = await this.prisma.venueProfile.findMany({

@@ -68,6 +68,9 @@ export class AthleteProfileService {
       ...(input.communityVenueName !== undefined && {
         communityVenueName: optionalString(input.communityVenueName),
       }),
+      ...(input.headline !== undefined && {
+        headline: optionalString(input.headline),
+      }),
       ...(input.cityId !== undefined && { cityId: input.cityId || null }),
       ...(input.emergencyContact !== undefined && {
         emergencyContact: optionalString(input.emergencyContact),
@@ -147,6 +150,7 @@ export class AthleteProfileService {
 
     await this.prisma.athleteProfile.delete({ where: { id: profileId } });
     await this.storage.deleteFile(profile.avatarPath);
+    await this.storage.deleteFile(profile.coverImagePath);
   }
 
   async uploadAvatar(
@@ -183,6 +187,43 @@ export class AthleteProfileService {
     });
 
     await this.storage.deleteFile(profile.avatarPath);
+    return updated;
+  }
+
+  async uploadCoverImage(
+    user: UserWithProfiles,
+    profileId: string,
+    file: Express.Multer.File,
+  ) {
+    const profile = await this.requireOwnProfile(user, profileId);
+
+    const path = await this.storage.uploadFile(file.buffer, {
+      profileId,
+      profileType: "athlete",
+      folder: "cover",
+      mimetype: file.mimetype,
+    });
+
+    const updated = await this.prisma.athleteProfile.update({
+      where: { id: profileId },
+      data: { coverImagePath: path },
+      include: { city: true },
+    });
+
+    await this.storage.deleteFile(profile.coverImagePath);
+    return updated;
+  }
+
+  async removeCoverImage(user: UserWithProfiles, profileId: string) {
+    const profile = await this.requireOwnProfile(user, profileId);
+
+    const updated = await this.prisma.athleteProfile.update({
+      where: { id: profileId },
+      data: { coverImagePath: null },
+      include: { city: true },
+    });
+
+    await this.storage.deleteFile(profile.coverImagePath);
     return updated;
   }
 }

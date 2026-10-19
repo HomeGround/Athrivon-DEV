@@ -14,6 +14,7 @@ export interface AthleteProfileInput {
   addressCountry?: string | null;
   addressZipcode?: string | null;
   communityVenueName?: string | null;
+  headline?: string | null;
   cityId?: string | null;
   emergencyContact?: string | null;
   emergencyPhone?: string | null;
@@ -54,6 +55,18 @@ export function uploadAthleteAvatar(profileId: string, file: File) {
 
 export function deleteAthleteAvatar(profileId: string) {
   return apiFetch<AthleteProfile>(`/api/athlete-profile/${profileId}/avatar`, {
+    method: "DELETE",
+  });
+}
+
+export function uploadAthleteCoverImage(profileId: string, file: File) {
+  const formData = new FormData();
+  formData.append("file", file);
+  return apiUpload<AthleteProfile>(`/api/athlete-profile/${profileId}/cover`, formData);
+}
+
+export function deleteAthleteCoverImage(profileId: string) {
+  return apiFetch<AthleteProfile>(`/api/athlete-profile/${profileId}/cover`, {
     method: "DELETE",
   });
 }

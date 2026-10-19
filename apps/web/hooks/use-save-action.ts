@@ -1,16 +1,23 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 // The two mutation patterns every dashboard edit dialog shares: run an API
 // call, refresh the server-rendered data, then close the dialog (save) or
 // clear the in-flight marker (delete). Centralised so each section component
 // only declares *what* to save, not the status/error plumbing.
 
+// How long the "saved" confirmation stays true before reverting the button
+// to its resting label — long enough to read, short enough that it doesn't
+// look stuck if the user starts editing again right after.
+const SAVED_CONFIRMATION_MS = 2500;
+
 export interface SaveAction {
   /** True while the save is in flight — disable the submit button on this. */
   saving: boolean;
+  /** True for a few seconds right after a successful save — show a "Saved" confirmation on this. */
+  saved: boolean;
   /** Error message from the last failed save, or null. */
   error: string | null;
   /** Runs the API call; on success refreshes server data and calls onSuccess. */
@@ -20,15 +27,25 @@ export interface SaveAction {
 export function useSaveAction(onSuccess?: () => void): SaveAction {
   const router = useRouter();
   const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const savedTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => () => {
+    if (savedTimeoutRef.current) clearTimeout(savedTimeoutRef.current);
+  }, []);
 
   async function save(action: () => Promise<unknown>) {
     setSaving(true);
     setError(null);
+    setSaved(false);
+    if (savedTimeoutRef.current) clearTimeout(savedTimeoutRef.current);
 
     try {
       await action();
       router.refresh();
+      setSaved(true);
+      savedTimeoutRef.current = setTimeout(() => setSaved(false), SAVED_CONFIRMATION_MS);
       onSuccess?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");
@@ -37,7 +54,7 @@ export function useSaveAction(onSuccess?: () => void): SaveAction {
     }
   }
 
-  return { saving, error, save };
+  return { saving, saved, error, save };
 }
 
 export interface DeleteAction {

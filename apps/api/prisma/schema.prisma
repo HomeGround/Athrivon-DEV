@@ -156,6 +156,8 @@ model AthleteProfile {
   isSelf           Boolean   @default(false) @map("is_self")
   fullName         String    @map("full_name")
   avatarPath       String?   @map("avatar_path")
+  coverImagePath   String?   @map("cover_image_path")
+  headline         String?
   dateOfBirth      DateTime? @map("date_of_birth")
   gender           String?
   addressStreet    String?   @map("address_street")
