@@ -42,6 +42,12 @@ services:
       - GCP_PROJECT_ID=${GCP_PROJECT_ID}
       - GCP_CLIENT_EMAIL=${GCP_CLIENT_EMAIL}
       - GCP_PRIVATE_KEY=${GCP_PRIVATE_KEY}
+      - SMTP_HOST=${SMTP_HOST}
+      - SMTP_PORT=${SMTP_PORT}
+      - SMTP_USER=${SMTP_USER}
+      - SMTP_PASSWORD=${SMTP_PASSWORD}
+      - EMAIL_FROM=${EMAIL_FROM:-no-reply@athrivon.com}
+      - ENQUIRY_NOTIFICATION_EMAIL=${ENQUIRY_NOTIFICATION_EMAIL}
       - PORT=3001
     restart: unless-stopped
     depends_on:

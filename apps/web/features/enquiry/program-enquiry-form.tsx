@@ -17,6 +17,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { sportOptions } from "@/lib/constants";
 import { validateMobile } from "@/lib/utils";
+import { submitProgramEnquiry } from "@/lib/api/enquiry";
 
 const skillLevels = ["Beginner", "Intermediate", "Advanced", "Competitive"] as const;
 
@@ -70,9 +71,21 @@ export function ProgramEnquiryForm() {
 
     setError(null);
     setStatus("submitting");
-    // No backend for enquiries yet — this only simulates a submission so the
-    // form's UX (loading + confirmation states) can be reviewed as-is.
-    setTimeout(() => setStatus("submitted"), 600);
+
+    submitProgramEnquiry({
+      fullName: values.fullName.trim(),
+      mobile: values.mobile.trim(),
+      email: values.email.trim(),
+      sport: values.sport,
+      skillLevel: values.skillLevel,
+      preferredLocation: values.preferredLocation.trim(),
+      message: values.message.trim() || null,
+    })
+      .then(() => setStatus("submitted"))
+      .catch((err) => {
+        setError(err instanceof Error ? err.message : "Something went wrong — please try again");
+        setStatus("idle");
+      });
   }
 
   return (

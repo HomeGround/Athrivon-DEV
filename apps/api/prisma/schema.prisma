@@ -674,3 +674,21 @@ model CoachAssistantAssignment {
   @@unique([coachAssistantProfileId, coachProfileId])
   @@map("coach_assistant_assignments")
 }
+
+// Submitted anonymously from the public landing page's Program Enquiry
+// form — not tied to a User, since the person submitting it may not have
+// (or ever create) an account. Read by the Athrivon team directly for now;
+// no admin UI yet.
+model ProgramEnquiry {
+  id                String   @id @default(cuid())
+  fullName          String   @map("full_name")
+  mobile            String
+  email             String
+  sport             String
+  skillLevel        String   @map("skill_level")
+  preferredLocation String   @map("preferred_location")
+  message           String?
+  createdAt         DateTime @default(now()) @map("created_at")
+
+  @@map("program_enquiries")
+}
