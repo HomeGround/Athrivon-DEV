@@ -30,6 +30,13 @@ const STATUS_STYLES: Record<IssueStatus, { label: string; className: string; ico
   },
 };
 
+// PRE-LAUNCH: this dialog is view-only for venues — reporting an issue and
+// marking its status is meant to belong to whoever actually uses the
+// facility (coach/parent/athlete), which isn't built yet. The write
+// handlers/API calls below are kept intact, just not rendered. Flip to
+// false to restore. See PRE_LAUNCH_CHANGES.md.
+const PRE_LAUNCH_VIEW_ONLY_ISSUE_LOG = true;
+
 function IssueStatusBadge({ status }: { status: IssueStatus }) {
   const { label, className, icon: Icon } = STATUS_STYLES[status];
   return (
@@ -92,39 +99,43 @@ export function VenueFacilityIssueLogDialog({
                   <p className="text-xs text-muted-foreground">
                     Reported {new Date(issue.reportedAt).toLocaleDateString()}
                   </p>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="h-7 px-2 text-xs"
-                    disabled={updatingStatus}
-                    onClick={() => advanceStatus(issue)}
-                  >
-                    {issue.status === "OPEN" && "Mark in progress"}
-                    {issue.status === "IN_PROGRESS" && "Mark resolved"}
-                    {issue.status === "RESOLVED" && "Reopen"}
-                  </Button>
+                  {!PRE_LAUNCH_VIEW_ONLY_ISSUE_LOG && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 px-2 text-xs"
+                      disabled={updatingStatus}
+                      onClick={() => advanceStatus(issue)}
+                    >
+                      {issue.status === "OPEN" && "Mark in progress"}
+                      {issue.status === "IN_PROGRESS" && "Mark resolved"}
+                      {issue.status === "RESOLVED" && "Reopen"}
+                    </Button>
+                  )}
                 </div>
               </li>
             ))}
           </ul>
         )}
 
-        <form className="space-y-2 border-t border-border pt-4" onSubmit={handleSubmit}>
-          <Textarea
-            placeholder="Report a new issue with this facility…"
-            value={description}
-            onChange={(event) => setDescription(event.target.value)}
-            required
-            rows={2}
-          />
-          {error && <p className="text-xs font-medium text-destructive">{error}</p>}
-          <DialogFooter>
-            <Button type="submit" disabled={saving || !description.trim()}>
-              {saving ? "Reporting…" : "Report issue"}
-            </Button>
-          </DialogFooter>
-        </form>
+        {!PRE_LAUNCH_VIEW_ONLY_ISSUE_LOG && (
+          <form className="space-y-2 border-t border-border pt-4" onSubmit={handleSubmit}>
+            <Textarea
+              placeholder="Report a new issue with this facility…"
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
+              required
+              rows={2}
+            />
+            {error && <p className="text-xs font-medium text-destructive">{error}</p>}
+            <DialogFooter>
+              <Button type="submit" disabled={saving || !description.trim()}>
+                {saving ? "Reporting…" : "Report issue"}
+              </Button>
+            </DialogFooter>
+          </form>
+        )}
       </DialogContent>
     </Dialog>
   );

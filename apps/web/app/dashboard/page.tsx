@@ -4,6 +4,12 @@ import { LogoutButton } from "@/features/dashboard/logout-button";
 import { VenueDashboardOverview } from "@/features/venue/dashboard/venue-dashboard-overview";
 import { requireUser } from "@/lib/auth/session";
 
+// PRE-LAUNCH: the venue dashboard overview below is all dummy/mock data (no
+// real booking/session system exists yet to back it) — venues land on My
+// Profile instead, same as before this page existed. The component itself
+// is untouched; flip to false to restore. See PRE_LAUNCH_CHANGES.md.
+const PRE_LAUNCH_HIDE_VENUE_DASHBOARD = true;
+
 // Athletes and coaches land on My Profile by default — this route only
 // remains as the generic post-login landing spot for roles that don't have
 // a dashboard yet. Venues get a real overview page here instead (mock data
@@ -11,13 +17,14 @@ import { requireUser } from "@/lib/auth/session";
 export default async function DashboardPage() {
   const user = await requireUser();
 
-  if (user.role === "VENUE" && user.venueProfile) {
+  if (user.role === "VENUE" && user.venueProfile && !PRE_LAUNCH_HIDE_VENUE_DASHBOARD) {
     return <VenueDashboardOverview fullName={user.fullName} email={user.email} />;
   }
 
   if (
     (user.role === "ATHLETE" && user.athleteProfiles.some((profile) => profile.isSelf)) ||
-    (user.role === "COACH" && user.coachProfile)
+    (user.role === "COACH" && user.coachProfile) ||
+    (user.role === "VENUE" && user.venueProfile)
   ) {
     redirect("/dashboard/profile");
   }

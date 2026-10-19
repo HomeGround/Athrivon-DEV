@@ -63,8 +63,15 @@ const coachNavItems = [
     : [{ label: "My Sessions", href: "/dashboard/sessions", icon: CalendarClock }]),
 ];
 
+// PRE-LAUNCH: "Dashboard" hidden from the venue nav — that page is all
+// dummy/mock data (see app/dashboard/page.tsx). Flip to false to restore.
+// See PRE_LAUNCH_CHANGES.md.
+const PRE_LAUNCH_HIDE_VENUE_DASHBOARD_NAV = true;
+
 const venueNavItems = [
-  { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
+  ...(PRE_LAUNCH_HIDE_VENUE_DASHBOARD_NAV
+    ? []
+    : [{ label: "Dashboard", href: "/dashboard", icon: LayoutDashboard }]),
   { label: "My Profile", href: "/dashboard/profile", icon: UserRound },
   { label: "Manage Facilities/Amenities", href: "/dashboard/facilities", icon: Building2 },
 ];

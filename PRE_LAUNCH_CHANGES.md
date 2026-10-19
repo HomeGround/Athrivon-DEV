@@ -69,3 +69,19 @@ Each entry: what was hidden, where, how, why, and how to revert.
 - **Files:** `apps/web/features/coach/profile/programs-associated.tsx`
 - **What was checked:** Already fully wired to the real `CoachProgram` DB relation (`profile.programs`), already shows "No programs assigned yet." when empty. A new coach signup (no admin-assigned programs) correctly sees a blank state. No action taken.
 
+### Venue dashboard overview hidden
+- **Date:** 2026-10-20
+- **Files:** `apps/web/app/dashboard/page.tsx`, `apps/web/components/layout/header.tsx`
+- **What changed:** Logging in as a venue (or visiting `/dashboard` directly) no longer shows the venue dashboard overview built earlier (welcome banner, session stat cards, revenue bar chart) — venues now land on "My Profile" instead, same as before that page existed. The "Dashboard" entry is also removed from the venue's header nav dropdown.
+- **Method:** disabled via flags — `PRE_LAUNCH_HIDE_VENUE_DASHBOARD` in `app/dashboard/page.tsx` (falls through to the existing redirect-to-profile branch instead of rendering `<VenueDashboardOverview>`) and `PRE_LAUNCH_HIDE_VENUE_DASHBOARD_NAV` in `header.tsx` (conditionally spread out of `venueNavItems`). The `VenueDashboardOverview` component itself is completely untouched.
+- **Why:** Every number on that page is mock/dummy data (no booking/session system exists yet to back it for real) — confirmed this is the whole point of hiding it.
+- **How to revert:** Set both `PRE_LAUNCH_HIDE_VENUE_DASHBOARD` (page.tsx) and `PRE_LAUNCH_HIDE_VENUE_DASHBOARD_NAV` (header.tsx) to `false`.
+
+### Facility Issue Log made view-only for venues
+- **Date:** 2026-10-20
+- **Files:** `apps/web/features/venue/facilities/venue-facility-issue-log-dialog.tsx`
+- **What changed:** The "Issue log" dialog under Manage Facilities/Amenities no longer shows the "Report a new issue" form or the "Mark in progress / resolved / Reopen" status button — it's now a plain read-only list of reported issues.
+- **Method:** disabled via flag — `PRE_LAUNCH_VIEW_ONLY_ISSUE_LOG = true`, wrapping the create-form block and the status-advance button in `{!PRE_LAUNCH_VIEW_ONLY_ISSUE_LOG && (...)}`. The `addFacilityIssue`/`updateFacilityIssueStatus` handlers, API client functions, and backend controller/service endpoints are all completely untouched.
+- **Why:** Reporting/resolving a facility issue is meant to belong to whoever actually uses the facility — coach, parent, or athlete — not the venue itself. That reporting flow doesn't exist yet (no coach/parent/athlete-side UI), so the venue's own write access is hidden in the meantime rather than left as the only (wrong) way to create these rows.
+- **How to revert:** Set `PRE_LAUNCH_VIEW_ONLY_ISSUE_LOG = false`.
+
