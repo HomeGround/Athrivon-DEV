@@ -85,3 +85,11 @@ Each entry: what was hidden, where, how, why, and how to revert.
 - **Why:** Reporting/resolving a facility issue is meant to belong to whoever actually uses the facility — coach, parent, or athlete — not the venue itself. That reporting flow doesn't exist yet (no coach/parent/athlete-side UI), so the venue's own write access is hidden in the meantime rather than left as the only (wrong) way to create these rows.
 - **How to revert:** Set `PRE_LAUNCH_VIEW_ONLY_ISSUE_LOG = false`.
 
+### "Students coached" hidden from coach profile hero
+- **Date:** 2026-10-20
+- **Files:** `apps/web/features/coach/profile/profile-header-card.tsx`
+- **What changed:** The coach profile hero (both the coach's own dashboard view and the public coach profile, since this component is shared between them) no longer shows the "N students coached" line under the star rating.
+- **Method:** disabled via flag — added `const PRE_LAUNCH_HIDE_STUDENTS_COACHED = true;`, wrapping the paragraph in `{!PRE_LAUNCH_HIDE_STUDENTS_COACHED && (...)}`. The `demoStudentsCoachedCount` import/value and the mock data file it comes from are untouched.
+- **Why:** The number is mock data (`demoStudentsCoachedCount` from `mocks/testimonials.ts`) — there's no real session/booking schema yet to back a genuine count.
+- **How to revert:** Set `PRE_LAUNCH_HIDE_STUDENTS_COACHED = false` once a real count can be computed from actual data.
+

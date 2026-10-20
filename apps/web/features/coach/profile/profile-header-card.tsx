@@ -29,6 +29,11 @@ import { getInitials } from "@/lib/utils";
 import { ContactInfoDialog } from "./contact-info-dialog";
 import type { City, CoachProfile, Neighborhood } from "@/lib/api/types";
 
+// PRE-LAUNCH: "students coached" is mock data (demoStudentsCoachedCount) —
+// no real session/booking data exists yet to back a real count. Hidden until
+// that schema work is done. Flip to false to restore. See PRE_LAUNCH_CHANGES.md.
+const PRE_LAUNCH_HIDE_STUDENTS_COACHED = true;
+
 function ratingSummary(profile: CoachProfile) {
   const reviewCount = profile.feedback.length;
   if (reviewCount === 0) return { average: 0, reviewCount: 0 };
@@ -151,9 +156,11 @@ export function ProfileHeaderCard({
               </span>
             </div>
 
-            <p className="pt-0.5 text-sm font-semibold text-primary">
-              {demoStudentsCoachedCount} students coached
-            </p>
+            {!PRE_LAUNCH_HIDE_STUDENTS_COACHED && (
+              <p className="pt-0.5 text-sm font-semibold text-primary">
+                {demoStudentsCoachedCount} students coached
+              </p>
+            )}
           </div>
 
           <div className="space-y-1.5 sm:w-64 sm:shrink-0">
