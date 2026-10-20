@@ -9,7 +9,10 @@ services:
         - NEXT_PUBLIC_SUPABASE_ANON_KEY=${NEXT_PUBLIC_SUPABASE_ANON_KEY}
         # Host-published URL — this is inlined into the browser bundle, so it
         # must be reachable from the user's machine, not just other containers.
-        - NEXT_PUBLIC_API_URL=http://localhost:4001
+        # Defaults to localhost for local dev; set NEXT_PUBLIC_API_URL in the
+        # root .env to the real public API URL (e.g. https://api.athrivon.com)
+        # before building for production.
+        - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-http://localhost:4001}
     ports:
       - "4000:3000"
     environment:
