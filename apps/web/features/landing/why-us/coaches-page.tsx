@@ -1,5 +1,6 @@
-import { Award, MapPin, Users } from "lucide-react";
+import { Award } from "lucide-react";
 import { WhyUsDetailPage } from "@/features/landing/why-us-detail";
+import { CoachOnboardingSteps } from "@/features/landing/why-us/coach-onboarding-steps";
 
 export function CoachesPage() {
   return (
@@ -35,29 +36,8 @@ export function CoachesPage() {
             "Delivering structured development programs",
           ],
         },
-        {
-          icon: MapPin,
-          title: "Venues Close to Your Athletes",
-          body: (
-            <p>
-              Coach at gated communities, residential courts, schools, and
-              standalone facilities near where your athletes already live —
-              less travel for everyone, more time actually coaching.
-            </p>
-          ),
-        },
-        {
-          icon: Users,
-          title: "Real Feedback, Real Development",
-          body: (
-            <p>
-              Deliver personalized feedback and specialized coaching backed by
-              structured programs, and become part of the sporting community
-              you coach in.
-            </p>
-          ),
-        },
       ]}
+      extra={<CoachOnboardingSteps />}
       ctaHeading="Ready to build your roster?"
       ctaHref="/sign-up?role=coach"
       ctaLabel="Join as a Coach"

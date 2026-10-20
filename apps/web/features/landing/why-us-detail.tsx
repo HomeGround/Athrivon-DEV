@@ -63,6 +63,7 @@ export function WhyUsDetailPage({
   subtitle,
   intro,
   sections,
+  extra,
   ctaHeading,
   ctaHref,
   ctaLabel,
@@ -72,6 +73,8 @@ export function WhyUsDetailPage({
   subtitle: string;
   intro: ReactNode;
   sections: WhyUsDetailSection[];
+  /** Extra content rendered after the section panels and before the closing CTA — e.g. a page-specific section that doesn't fit the icon/title/body panel shape. */
+  extra?: ReactNode;
   ctaHeading: string;
   ctaHref: string;
   ctaLabel: string;
@@ -112,6 +115,8 @@ export function WhyUsDetailPage({
               {section.checklist && <CheckList items={section.checklist} />}
             </Panel>
           ))}
+
+          {extra}
 
           <div className="relative overflow-hidden rounded-3xl bg-card px-6 py-14 text-center ring-1 ring-foreground/10 sm:px-10 sm:py-20">
             <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_220px_at_50%_0%,rgba(25,68,241,0.14),transparent)]" />
