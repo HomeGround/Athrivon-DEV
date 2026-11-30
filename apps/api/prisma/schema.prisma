@@ -31,6 +31,7 @@ model Sport {
   venueSports VenueSport[]
   accessories SportAccessory[]
   programs    Program[]
+  curricula   Curriculum[]
 
   @@map("sports")
 }
@@ -108,6 +109,11 @@ model Community {
   createdAt      DateTime     @default(now()) @map("created_at")
   updatedAt      DateTime     @updatedAt @map("updated_at")
 
+  // A community is where an athlete lives AND the venue that owns the
+  // facilities there (same place) — each side points at this row.
+  athletes AthleteProfile[]
+  venue    VenueProfile?
+
   @@unique([neighborhoodId, name])
   @@map("communities")
 }
@@ -129,13 +135,16 @@ model User {
   createdAt  DateTime @default(now()) @map("created_at")
   updatedAt  DateTime @updatedAt @map("updated_at")
 
-  athleteProfiles        AthleteProfile[]
-  coachProfile           CoachProfile?
-  venueProfile           VenueProfile?
-  coachAssistantProfile  CoachAssistantProfile?
+  athleteProfiles       AthleteProfile[]
+  coachProfile          CoachProfile?
+  venueProfile          VenueProfile?
+  coachAssistantProfile CoachAssistantProfile?
 
-  venueFeedbackGiven     VenueFeedback[]
-  venueSportIssuesFiled  VenueSportIssue[]
+  venueFeedbackGiven    VenueFeedback[]
+  venueSportIssuesFiled VenueSportIssue[]
+  programPurchasesMade  ProgramPurchase[]
+  extensionDecisions    ExtensionRequest[]
+  notifications         Notification[]
 
   @@map("users")
 }
@@ -149,57 +158,67 @@ model User {
 // here is authorized purely by owning User.id, same as the rest of this
 // schema.
 model AthleteProfile {
-  id               String    @id @default(cuid())
-  userId           String    @map("user_id")
-  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id     String @id @default(cuid())
+  userId String @map("user_id")
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  isSelf           Boolean   @default(false) @map("is_self")
-  fullName         String    @map("full_name")
-  avatarPath       String?   @map("avatar_path")
-  coverImagePath   String?   @map("cover_image_path")
-  headline         String?
-  dateOfBirth      DateTime? @map("date_of_birth")
-  gender           String?
-  addressStreet    String?   @map("address_street")
-  addressLocality  String?   @map("address_locality")
-  addressCity      String?   @map("address_city")
-  addressState     String?   @map("address_state")
-  addressCountry   String?   @map("address_country")
-  addressZipcode   String?   @map("address_zipcode")
-  communityVenueName String? @map("community_venue_name")
-  cityId           String?   @map("city_id")
-  city             City?     @relation(fields: [cityId], references: [id])
-  emergencyContact String?   @map("emergency_contact")
-  emergencyPhone   String?   @map("emergency_phone")
+  isSelf             Boolean    @default(false) @map("is_self")
+  fullName           String     @map("full_name")
+  avatarPath         String?    @map("avatar_path")
+  coverImagePath     String?    @map("cover_image_path")
+  headline           String?
+  dateOfBirth        DateTime?  @map("date_of_birth")
+  gender             String?
+  addressStreet      String?    @map("address_street")
+  addressLocality    String?    @map("address_locality")
+  addressCity        String?    @map("address_city")
+  addressState       String?    @map("address_state")
+  addressCountry     String?    @map("address_country")
+  addressZipcode     String?    @map("address_zipcode")
+  communityVenueName String?    @map("community_venue_name")
+  // The catalog community the athlete picked — what booking uses to find
+  // the venue and match coaches by neighborhood. communityVenueName above
+  // stays as the typed fallback for old data.
+  communityId        String?    @map("community_id")
+  community          Community? @relation(fields: [communityId], references: [id], onDelete: SetNull)
+  cityId             String?    @map("city_id")
+  city               City?      @relation(fields: [cityId], references: [id])
+  emergencyContact   String?    @map("emergency_contact")
+  emergencyPhone     String?    @map("emergency_phone")
 
   feedback         CoachFeedback[]
   coaches          AthleteCoach[]
+  programPurchases ProgramPurchase[]
+  sessions         TrainingSession[]
+  skillResults     SkillResult[]
+  skillStatuses    AthleteSkillStatus[]
 
-  createdAt        DateTime  @default(now()) @map("created_at")
-  updatedAt        DateTime  @updatedAt @map("updated_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   @@index([userId])
+  @@index([communityId])
   @@map("athlete_profiles")
 }
 
 model CoachProfile {
-  id              String   @id @default(cuid())
-  userId          String   @unique @map("user_id")
-  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id     String @id @default(cuid())
+  userId String @unique @map("user_id")
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  avatarPath      String?  @map("avatar_path")
-  coverImagePath  String?  @map("cover_image_path")
-  resumePath      String?  @map("resume_path")
-  resumeFileName  String?  @map("resume_file_name")
-  headline        String?
-  cityId          String?  @map("city_id")
-  city            City?    @relation(fields: [cityId], references: [id])
-  bio             String?
-  skills          String[] @default([])
+  avatarPath     String?  @map("avatar_path")
+  coverImagePath String?  @map("cover_image_path")
+  resumePath     String?  @map("resume_path")
+  resumeFileName String?  @map("resume_file_name")
+  headline       String?
+  cityId         String?  @map("city_id")
+  city           City?    @relation(fields: [cityId], references: [id])
+  bio            String?
+  skills         String[] @default([])
   // Admin-settable only (dashboard still to come, see the note on
   // CoachAssistantProfile for the same pattern) — "Athrivon has vetted this
   // coach," independent of CoachFeedback review volume.
-  isVerified      Boolean  @default(false) @map("is_verified")
+  isVerified     Boolean  @default(false) @map("is_verified")
 
   addressStreet   String? @map("address_street")
   addressLocality String? @map("address_locality")
@@ -208,20 +227,27 @@ model CoachProfile {
   addressCountry  String? @map("address_country")
   addressZipcode  String? @map("address_zipcode")
 
-  sports          CoachSport[]
-  experiences     CoachExperience[]
-  certifications  CoachCertification[]
-  achievements    CoachAchievement[]
-  mediaItems      CoachMediaItem[]
+  sports               CoachSport[]
+  experiences          CoachExperience[]
+  certifications       CoachCertification[]
+  achievements         CoachAchievement[]
+  mediaItems           CoachMediaItem[]
   assistantAssignments CoachAssistantAssignment[]
-  programs        CoachProgram[]
-  venues          CoachVenue[]
-  feedback        CoachFeedback[]
-  serviceableAreas CoachServiceableArea[]
-  athletes        AthleteCoach[]
+  programs             CoachProgram[]
+  venues               CoachVenue[]
+  feedback             CoachFeedback[]
+  serviceableAreas     CoachServiceableArea[]
+  athletes             AthleteCoach[]
+  programPurchases     ProgramPurchase[]
+  curriculumDecisions  CurriculumEnrollment[]
+  extensionRequests    ExtensionRequest[]
+  availabilityWeeks    CoachAvailabilityWeek[]
+  availabilityWindows  CoachAvailabilityWindow[]
+  sessions             TrainingSession[]
+  skillResults         SkillResult[]
 
-  createdAt       DateTime @default(now()) @map("created_at")
-  updatedAt       DateTime @updatedAt @map("updated_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("coach_profiles")
 }
@@ -319,21 +345,21 @@ model CoachMediaItem {
 // star rating shown on the coach directory/profile AND the Testimonials
 // section (comment + rating) — there is no separate testimonials model.
 model CoachFeedback {
-  id                     String         @id @default(cuid())
-  coachProfileId         String         @map("coach_profile_id")
-  coachProfile           CoachProfile   @relation(fields: [coachProfileId], references: [id], onDelete: Cascade)
-  athleteProfileId       String         @map("athlete_profile_id")
-  athleteProfile         AthleteProfile @relation(fields: [athleteProfileId], references: [id], onDelete: Cascade)
+  id               String         @id @default(cuid())
+  coachProfileId   String         @map("coach_profile_id")
+  coachProfile     CoachProfile   @relation(fields: [coachProfileId], references: [id], onDelete: Cascade)
+  athleteProfileId String         @map("athlete_profile_id")
+  athleteProfile   AthleteProfile @relation(fields: [athleteProfileId], references: [id], onDelete: Cascade)
 
-  coachingQualityRating  Int            @map("coaching_quality_rating")
-  communicationRating    Int            @map("communication_rating")
-  punctualityRating      Int            @map("punctuality_rating")
-  valueForMoneyRating    Int            @map("value_for_money_rating")
-  overallRating          Float          @map("overall_rating")
-  comment                String?
+  coachingQualityRating Int     @map("coaching_quality_rating")
+  communicationRating   Int     @map("communication_rating")
+  punctualityRating     Int     @map("punctuality_rating")
+  valueForMoneyRating   Int     @map("value_for_money_rating")
+  overallRating         Float   @map("overall_rating")
+  comment               String?
 
-  createdAt              DateTime       @default(now()) @map("created_at")
-  updatedAt              DateTime       @updatedAt @map("updated_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   @@unique([coachProfileId, athleteProfileId])
   @@map("coach_feedback")
@@ -372,6 +398,8 @@ model CoachServiceableArea {
   createdAt      DateTime     @default(now()) @map("created_at")
 
   @@unique([coachProfileId, neighborhoodId])
+  // Serves "programs whose coach serves my neighborhood" lookups.
+  @@index([neighborhoodId, coachProfileId])
   @@map("coach_serviceable_areas")
 }
 
@@ -398,38 +426,55 @@ model AthleteCoach {
 }
 
 model VenueProfile {
-  id              String   @id @default(cuid())
-  userId          String   @unique @map("user_id")
-  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id     String @id @default(cuid())
+  userId String @unique @map("user_id")
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  description     String?
-  logoPath        String?  @map("logo_path")
-  coverImagePath  String?  @map("cover_image_path")
+  description    String?
+  logoPath       String? @map("logo_path")
+  coverImagePath String? @map("cover_image_path")
+
+  // The catalogue name this venue is registered under (picked at signup).
+  // Unique: one venue account per catalogue name, which is what stops two
+  // accounts existing for the same place under different spellings. Athletes
+  // point at the same catalogue row, and that shared row is how an athlete is
+  // matched to this venue's facilities.
+  communityId                String?    @unique @map("community_id")
+  community                  Community? @relation(fields: [communityId], references: [id], onDelete: SetNull)
+  // When the venue's name was NOT in the catalogue it signs up as "Other" and
+  // types it: that text is kept here and the venue waits (communityId empty)
+  // until an admin adds the name to the catalogue and links it, which sets
+  // communityId and communityLinkedAt. An admin's review queue is simply the
+  // venues with communityReviewRequestedAt set and communityId still empty.
+  communityNameEntered       String?    @map("community_name_entered")
+  communityReviewRequestedAt DateTime?  @map("community_review_requested_at") @db.Timestamptz(3)
+  communityLinkedAt          DateTime?  @map("community_linked_at") @db.Timestamptz(3)
 
   // Catalog-linked city for structured search/filtering (mirrors
   // CoachProfile.cityId) — left null at signup, set later via a profile
   // page; distinct from the free-text address fields below.
-  cityId          String?  @map("city_id")
-  city            City?    @relation(fields: [cityId], references: [id])
+  cityId String? @map("city_id")
+  city   City?   @relation(fields: [cityId], references: [id])
 
-  addressStreet   String?  @map("address_street")
-  addressLocality String?  @map("address_locality")
-  addressCity     String?  @map("address_city")
-  addressState    String?  @map("address_state")
-  addressCountry  String?  @map("address_country")
-  addressZipcode  String?  @map("address_zipcode")
+  addressStreet   String? @map("address_street")
+  addressLocality String? @map("address_locality")
+  addressCity     String? @map("address_city")
+  addressState    String? @map("address_state")
+  addressCountry  String? @map("address_country")
+  addressZipcode  String? @map("address_zipcode")
 
   sportsSupported VenueSport[]
   // Generic facility perks (parking, wifi, lockers, cafeteria) — distinct
   // from the sport facilities modeled by VenueSport below, which carry
   // their own structured location/timings/condition/issues/rent data.
-  amenities       String[] @default([])
+  amenities       String[]          @default([])
   mediaItems      VenueMediaItem[]
   feedback        VenueFeedback[]
   coaches         CoachVenue[]
+  sessions        TrainingSession[]
 
-  createdAt       DateTime @default(now()) @map("created_at")
-  updatedAt       DateTime @updatedAt @map("updated_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("venue_profiles")
 }
@@ -451,16 +496,16 @@ model VenueSport {
   createdAt      DateTime     @default(now()) @map("created_at")
   updatedAt      DateTime     @updatedAt @map("updated_at")
 
-  facilities     VenueSportFacility[]
+  facilities VenueSportFacility[]
 
   @@unique([venueProfileId, sportId])
   @@map("venue_sports")
 }
 
 enum AmenityCondition {
-  GOOD             @map("good")
-  FAIR             @map("fair")
-  POOR             @map("poor")
+  GOOD              @map("good")
+  FAIR              @map("fair")
+  POOR              @map("poor")
   UNDER_MAINTENANCE @map("under_maintenance")
 }
 
@@ -470,20 +515,21 @@ enum AmenityCondition {
 // carrying its own location, condition, weekly hours, and issue log, since
 // those can differ instance to instance even for the same sport.
 model VenueSportFacility {
-  id             String       @id @default(cuid())
-  venueSportId   String       @map("venue_sport_id")
-  venueSport     VenueSport   @relation(fields: [venueSportId], references: [id], onDelete: Cascade)
+  id            String           @id @default(cuid())
+  venueSportId  String           @map("venue_sport_id")
+  venueSport    VenueSport       @relation(fields: [venueSportId], references: [id], onDelete: Cascade)
   // Venue-chosen name, e.g. "Center Court", "Lane 2", "Table 1".
-  label          String
+  label         String
   // Free-text placement within the facility, e.g. "2nd Floor, near entrance".
-  locationLabel  String?      @map("location_label")
-  condition      AmenityCondition @default(GOOD)
-  sortOrder      Int          @default(0) @map("sort_order")
-  createdAt      DateTime     @default(now()) @map("created_at")
-  updatedAt      DateTime     @updatedAt @map("updated_at")
+  locationLabel String?          @map("location_label")
+  condition     AmenityCondition @default(GOOD)
+  sortOrder     Int              @default(0) @map("sort_order")
+  createdAt     DateTime         @default(now()) @map("created_at")
+  updatedAt     DateTime         @updatedAt @map("updated_at")
 
-  availability   VenueSportAvailability[]
-  issues         VenueSportIssue[]
+  availability VenueSportAvailability[]
+  issues       VenueSportIssue[]
+  sessions     TrainingSession[]
 
   @@unique([venueSportId, label])
   @@map("venue_sport_facilities")
@@ -515,14 +561,29 @@ model Program {
   // stroke technique, match play").
   description     String?
   regime          String?
+  // Total weeks across the program's curricula (derived — see
+  // ProgramCurriculum). Kept required so existing readers keep working.
   durationWeeks   Int      @map("duration_weeks")
-  sessionsPerWeek Int      @map("sessions_per_week")
+  // No longer used: sessions per week differs by curriculum now (see
+  // Curriculum.sessionsPerWeek). Optional so new programs needn't fill it.
+  sessionsPerWeek Int?     @map("sessions_per_week")
+  // Total sessions across the program's curricula (derived).
+  totalSessions   Int?     @map("total_sessions")
+  // Price for the whole program in the smallest currency unit (paise).
+  // Optional until the admin sets one; a purchase copies it.
+  priceMinor      Int?     @map("price_minor")
+  currency        String   @default("INR")
   isActive        Boolean  @default(true) @map("is_active")
   createdAt       DateTime @default(now()) @map("created_at")
   updatedAt       DateTime @updatedAt @map("updated_at")
 
-  schedule        ProgramSchedule[]
-  coaches         CoachProgram[]
+  schedule            ProgramSchedule[]
+  coaches             CoachProgram[]
+  curricula           ProgramCurriculum[]
+  purchases           ProgramPurchase[]
+  availabilityWeeks   CoachAvailabilityWeek[]
+  availabilityWindows CoachAvailabilityWindow[]
+  sessions            TrainingSession[]
 
   @@map("programs")
 }
@@ -561,6 +622,7 @@ model CoachProgram {
   createdAt      DateTime     @default(now()) @map("created_at")
 
   @@unique([coachProfileId, programId])
+  @@index([programId])
   @@map("coach_programs")
 }
 
@@ -584,9 +646,9 @@ model VenueSportAvailability {
 }
 
 enum IssueStatus {
-  OPEN         @map("open")
-  IN_PROGRESS  @map("in_progress")
-  RESOLVED     @map("resolved")
+  OPEN        @map("open")
+  IN_PROGRESS @map("in_progress")
+  RESOLVED    @map("resolved")
 }
 
 // A running maintenance log per facility — multiple issues over time
@@ -649,14 +711,14 @@ model VenueMediaItem {
 // one or more coaches via CoachAssistantAssignment (built through the
 // admin page that's still to come).
 model CoachAssistantProfile {
-  id          String                      @id @default(cuid())
-  userId      String                      @unique @map("user_id")
-  user        User                        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id     String @id @default(cuid())
+  userId String @unique @map("user_id")
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   assignments CoachAssistantAssignment[]
 
-  createdAt   DateTime @default(now()) @map("created_at")
-  updatedAt   DateTime @updatedAt @map("updated_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("coach_assistant_profiles")
 }
@@ -664,12 +726,12 @@ model CoachAssistantProfile {
 // Many-to-many: one assistant can work under multiple coaches, and one
 // coach can have multiple assistants.
 model CoachAssistantAssignment {
-  id                      String                 @id @default(cuid())
-  coachAssistantProfileId String                 @map("coach_assistant_profile_id")
-  coachAssistantProfile   CoachAssistantProfile  @relation(fields: [coachAssistantProfileId], references: [id], onDelete: Cascade)
-  coachProfileId          String                 @map("coach_profile_id")
-  coachProfile            CoachProfile           @relation(fields: [coachProfileId], references: [id], onDelete: Cascade)
-  assignedAt              DateTime               @default(now()) @map("assigned_at")
+  id                      String                @id @default(cuid())
+  coachAssistantProfileId String                @map("coach_assistant_profile_id")
+  coachAssistantProfile   CoachAssistantProfile @relation(fields: [coachAssistantProfileId], references: [id], onDelete: Cascade)
+  coachProfileId          String                @map("coach_profile_id")
+  coachProfile            CoachProfile          @relation(fields: [coachProfileId], references: [id], onDelete: Cascade)
+  assignedAt              DateTime              @default(now()) @map("assigned_at")
 
   @@unique([coachAssistantProfileId, coachProfileId])
   @@map("coach_assistant_assignments")
@@ -691,4 +753,493 @@ model ProgramEnquiry {
   createdAt         DateTime @default(now()) @map("created_at")
 
   @@map("program_enquiries")
+}
+
+// =====================================================================
+// Programs, curricula, purchases, booking and skill progress — the
+// mobile-app design in docs/programs-booking-schema-design.md.
+//
+// Hierarchy: Program → Curriculum (a stage) → Module (a group of skills,
+// carrying an optional level label) → Skill. A curriculum can be linked
+// into several programs (ProgramCurriculum), so shared stages are stored
+// once. Rows here are loaded by script until admin screens exist.
+//
+// Some rules live only in the migration SQL because Prisma cannot describe
+// them: CHECK constraints, the "no overlapping sessions" exclusion
+// constraints (btree_gist) and the one-open-purchase partial unique index.
+// =====================================================================
+
+enum ProgramPurchaseStatus {
+  PENDING_PAYMENT @map("pending_payment")
+  ACTIVE          @map("active")
+  COMPLETED       @map("completed")
+  CANCELLED       @map("cancelled")
+}
+
+enum CurriculumEnrollmentStatus {
+  LOCKED            @map("locked")
+  IN_PROGRESS       @map("in_progress")
+  AWAITING_DECISION @map("awaiting_decision")
+  COMPLETED         @map("completed")
+}
+
+enum PaymentStatus {
+  PENDING   @map("pending")
+  SUCCEEDED @map("succeeded")
+  FAILED    @map("failed")
+}
+
+enum ExtensionRequestStatus {
+  PENDING  @map("pending")
+  APPROVED @map("approved")
+  REJECTED @map("rejected")
+}
+
+enum SessionKind {
+  PROGRAM_SESSION @map("program_session")
+  EVALUATION      @map("evaluation")
+}
+
+enum SessionStatus {
+  BOOKED               @map("booked")
+  COMPLETED            @map("completed")
+  NO_SHOW              @map("no_show")
+  CANCELLED_BY_ATHLETE @map("cancelled_by_athlete")
+  CANCELLED_BY_COACH   @map("cancelled_by_coach")
+  RESCHEDULED          @map("rescheduled")
+}
+
+enum SessionChangeStatus {
+  PENDING  @map("pending")
+  ACCEPTED @map("accepted")
+  DECLINED @map("declined")
+  EXPIRED  @map("expired")
+}
+
+enum SkillResultValue {
+  ATTAINED     @map("attained")
+  NOT_ATTAINED @map("not_attained")
+}
+
+// ---------------------------------------------------------------------
+// What is taught
+// ---------------------------------------------------------------------
+
+// One stage of a sport's training, with its own duration. Shared: any
+// number of programs of the same sport can include it.
+model Curriculum {
+  id              String   @id @default(cuid())
+  sportId         String   @map("sport_id")
+  sport           Sport    @relation(fields: [sportId], references: [id], onDelete: Restrict)
+  name            String
+  description     String?
+  weeks           Int
+  sessionsPerWeek Int      @map("sessions_per_week")
+  sessionMinutes  Int      @map("session_minutes")
+  isActive        Boolean  @default(true) @map("is_active")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  programs            ProgramCurriculum[]
+  modules             CurriculumModule[]
+  enrollments         CurriculumEnrollment[]
+  currentForPurchases ProgramPurchase[]      @relation("PurchaseCurrentCurriculum")
+
+  @@index([sportId])
+  @@map("curricula")
+}
+
+// Which curricula a program contains, and in what order. The order lives
+// here (not on the curriculum) so one stage can sit at a different position
+// in different programs.
+model ProgramCurriculum {
+  id           String     @id @default(cuid())
+  programId    String     @map("program_id")
+  program      Program    @relation(fields: [programId], references: [id], onDelete: Cascade)
+  curriculumId String     @map("curriculum_id")
+  curriculum   Curriculum @relation(fields: [curriculumId], references: [id], onDelete: Restrict)
+  sortOrder    Int        @map("sort_order")
+  createdAt    DateTime   @default(now()) @map("created_at")
+
+  @@unique([programId, curriculumId])
+  @@unique([programId, sortOrder])
+  @@index([curriculumId])
+  @@map("program_curricula")
+}
+
+// A group of skills inside a curriculum ("Footwork", "Foundation A").
+// `level` is just a display label ("Level 2") — there is no levels table;
+// it is left null for sports without levels.
+model CurriculumModule {
+  id           String     @id @default(cuid())
+  curriculumId String     @map("curriculum_id")
+  curriculum   Curriculum @relation(fields: [curriculumId], references: [id], onDelete: Cascade)
+  name         String
+  level        Int?
+  sortOrder    Int        @map("sort_order")
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
+
+  skills Skill[]
+
+  @@unique([curriculumId, sortOrder])
+  // Target of Skill's composite foreign key — makes the database itself
+  // guarantee a skill's copied curriculumId matches its module's.
+  @@unique([id, curriculumId])
+  @@map("modules")
+}
+
+// One thing the coach tests. `targetText` is the target exactly as the
+// client wrote it ("7 of 10"). Hide with isActive, never delete: results
+// reference skills.
+model Skill {
+  id           String           @id @default(cuid())
+  moduleId     String           @map("module_id")
+  // Copy of the module's curriculum so "all skills in this curriculum" needs
+  // no join; kept honest by the composite foreign key below.
+  curriculumId String           @map("curriculum_id")
+  module       CurriculumModule @relation(fields: [moduleId, curriculumId], references: [id, curriculumId], onDelete: Cascade)
+  name         String
+  description  String?
+  targetText   String?          @map("target_text")
+  sortOrder    Int              @map("sort_order")
+  isActive     Boolean          @default(true) @map("is_active")
+  createdAt    DateTime         @default(now()) @map("created_at")
+  updatedAt    DateTime         @updatedAt @map("updated_at")
+
+  results  SkillResult[]
+  statuses AthleteSkillStatus[]
+
+  @@unique([moduleId, sortOrder])
+  // Target of SkillResult's composite foreign key.
+  @@unique([id, moduleId, curriculumId])
+  @@index([curriculumId, sortOrder])
+  @@map("skills")
+}
+
+// ---------------------------------------------------------------------
+// Purchase and payment
+// ---------------------------------------------------------------------
+
+// One athlete buying one program with one coach. Booking works only while
+// status is ACTIVE (i.e. after payment). Price and totals are copied from
+// the program at purchase time. Parents are never deleted out from under a
+// purchase (RESTRICT everywhere) — financial history must survive.
+// The one-open-purchase-per-athlete-and-program rule is a partial unique
+// index in the migration SQL.
+model ProgramPurchase {
+  id                  String                @id @default(cuid())
+  athleteProfileId    String                @map("athlete_profile_id")
+  athleteProfile      AthleteProfile        @relation(fields: [athleteProfileId], references: [id], onDelete: Restrict)
+  // The account that paid — the parent for a child's profile.
+  purchasedByUserId   String                @map("purchased_by_user_id")
+  purchasedByUser     User                  @relation(fields: [purchasedByUserId], references: [id], onDelete: Restrict)
+  programId           String                @map("program_id")
+  program             Program               @relation(fields: [programId], references: [id], onDelete: Restrict)
+  // Stored directly (not via CoachProgram) so removing a coach assignment
+  // later never deletes or orphans a purchase.
+  coachProfileId      String                @map("coach_profile_id")
+  coachProfile        CoachProfile          @relation(fields: [coachProfileId], references: [id], onDelete: Restrict)
+  status              ProgramPurchaseStatus @default(PENDING_PAYMENT)
+  priceMinor          Int                   @map("price_minor")
+  currency            String                @default("INR")
+  totalWeeks          Int                   @map("total_weeks")
+  totalSessions       Int                   @map("total_sessions")
+  // The stage the athlete is on now; moves only when a curriculum completes.
+  currentCurriculumId String?               @map("current_curriculum_id")
+  currentCurriculum   Curriculum?           @relation("PurchaseCurrentCurriculum", fields: [currentCurriculumId], references: [id], onDelete: Restrict)
+  activatedAt         DateTime?             @map("activated_at") @db.Timestamptz(3)
+  completedAt         DateTime?             @map("completed_at") @db.Timestamptz(3)
+  cancelledAt         DateTime?             @map("cancelled_at") @db.Timestamptz(3)
+  createdAt           DateTime              @default(now()) @map("created_at")
+  updatedAt           DateTime              @updatedAt @map("updated_at")
+
+  payments     Payment[]
+  enrollments  CurriculumEnrollment[]
+  sessions     TrainingSession[]
+  skillResults SkillResult[]
+
+  @@index([athleteProfileId])
+  @@index([coachProfileId, status])
+  @@index([programId])
+  @@map("program_purchases")
+}
+
+// Payment attempts for a purchase (kept minimal until a gateway is chosen).
+model Payment {
+  id                String          @id @default(cuid())
+  purchaseId        String          @map("purchase_id")
+  purchase          ProgramPurchase @relation(fields: [purchaseId], references: [id], onDelete: Restrict)
+  provider          String
+  providerOrderId   String          @map("provider_order_id")
+  providerPaymentId String?         @map("provider_payment_id")
+  amountMinor       Int             @map("amount_minor")
+  currency          String          @default("INR")
+  status            PaymentStatus   @default(PENDING)
+  paidAt            DateTime?       @map("paid_at") @db.Timestamptz(3)
+  createdAt         DateTime        @default(now()) @map("created_at")
+  updatedAt         DateTime        @updatedAt @map("updated_at")
+
+  // A gateway message delivered twice must not create two payments.
+  @@unique([provider, providerOrderId])
+  @@unique([provider, providerPaymentId])
+  @@index([purchaseId])
+  @@map("payments")
+}
+
+// One row per purchase and curriculum, created when the purchase becomes
+// active: the athlete's progress through that stage plus the numbers that
+// applied on the day of purchase. `sessionsTotal` grows when an extension
+// is approved; the coach decides complete / extension at the end.
+model CurriculumEnrollment {
+  id                String                     @id @default(cuid())
+  purchaseId        String                     @map("purchase_id")
+  purchase          ProgramPurchase            @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  curriculumId      String                     @map("curriculum_id")
+  curriculum        Curriculum                 @relation(fields: [curriculumId], references: [id], onDelete: Restrict)
+  position          Int
+  sessionsTotal     Int                        @map("sessions_total")
+  sessionsPerWeek   Int                        @map("sessions_per_week")
+  sessionMinutes    Int                        @map("session_minutes")
+  sessionsCompleted Int                        @default(0) @map("sessions_completed")
+  status            CurriculumEnrollmentStatus @default(LOCKED)
+  decidedByCoachId  String?                    @map("decided_by_coach_id")
+  decidedByCoach    CoachProfile?              @relation(fields: [decidedByCoachId], references: [id], onDelete: Restrict)
+  decidedAt         DateTime?                  @map("decided_at") @db.Timestamptz(3)
+  note              String?
+  createdAt         DateTime                   @default(now()) @map("created_at")
+  updatedAt         DateTime                   @updatedAt @map("updated_at")
+
+  extensionRequests ExtensionRequest[]
+  sessions          TrainingSession[]
+
+  @@unique([purchaseId, curriculumId])
+  @@unique([purchaseId, position])
+  @@index([curriculumId])
+  @@map("curriculum_enrollments")
+}
+
+// The coach asks for extra sessions on a stage; an admin approves a number.
+model ExtensionRequest {
+  id                     String                 @id @default(cuid())
+  curriculumEnrollmentId String                 @map("curriculum_enrollment_id")
+  curriculumEnrollment   CurriculumEnrollment   @relation(fields: [curriculumEnrollmentId], references: [id], onDelete: Restrict)
+  requestedByCoachId     String                 @map("requested_by_coach_id")
+  requestedByCoach       CoachProfile           @relation(fields: [requestedByCoachId], references: [id], onDelete: Restrict)
+  extraSessionsRequested Int                    @map("extra_sessions_requested")
+  reason                 String?
+  status                 ExtensionRequestStatus @default(PENDING)
+  extraSessionsApproved  Int?                   @map("extra_sessions_approved")
+  decidedByUserId        String?                @map("decided_by_user_id")
+  decidedByUser          User?                  @relation(fields: [decidedByUserId], references: [id], onDelete: Restrict)
+  decidedAt              DateTime?              @map("decided_at") @db.Timestamptz(3)
+  createdAt              DateTime               @default(now()) @map("created_at")
+  updatedAt              DateTime               @updatedAt @map("updated_at")
+
+  @@index([curriculumEnrollmentId])
+  // The admin's queue of requests waiting for a decision.
+  @@index([status, createdAt])
+  @@map("extension_requests")
+}
+
+// ---------------------------------------------------------------------
+// Coach availability and sessions
+// ---------------------------------------------------------------------
+
+// Records that a coach has PUBLISHED a week (Monday-start) for a program.
+// Separates "published, nothing free" from "never filled in"; athletes see
+// slots only for published weeks.
+model CoachAvailabilityWeek {
+  id             String       @id @default(cuid())
+  coachProfileId String       @map("coach_profile_id")
+  coachProfile   CoachProfile @relation(fields: [coachProfileId], references: [id], onDelete: Cascade)
+  programId      String       @map("program_id")
+  program        Program      @relation(fields: [programId], references: [id], onDelete: Cascade)
+  weekStart      DateTime     @map("week_start") @db.Date
+  submittedAt    DateTime     @default(now()) @map("submitted_at") @db.Timestamptz(3)
+
+  @@unique([coachProfileId, programId, weekStart])
+  @@index([programId])
+  @@map("coach_availability_weeks")
+}
+
+// One block of time a coach offers for one program. Windows of different
+// programs may overlap (the clash is resolved at booking); windows of the
+// same coach and program may not (exclusion constraint in the SQL). Slots
+// are calculated from windows, never stored.
+model CoachAvailabilityWindow {
+  id             String       @id @default(cuid())
+  coachProfileId String       @map("coach_profile_id")
+  coachProfile   CoachProfile @relation(fields: [coachProfileId], references: [id], onDelete: Cascade)
+  programId      String       @map("program_id")
+  program        Program      @relation(fields: [programId], references: [id], onDelete: Cascade)
+  startAt        DateTime     @map("start_at") @db.Timestamptz(3)
+  endAt          DateTime     @map("end_at") @db.Timestamptz(3)
+  createdAt      DateTime     @default(now()) @map("created_at")
+
+  @@index([coachProfileId, programId, startAt])
+  @@index([programId, startAt])
+  @@map("coach_availability_windows")
+}
+
+// One booked meeting — the busiest table. The database refuses two active
+// sessions that overlap for the same coach, facility or athlete (exclusion
+// constraints in the migration SQL), so two people tapping at once cannot
+// both win. `kind` reserves EVALUATION so both share one calendar.
+model TrainingSession {
+  id                     String                @id @default(cuid())
+  kind                   SessionKind           @default(PROGRAM_SESSION)
+  purchaseId             String?               @map("purchase_id")
+  purchase               ProgramPurchase?      @relation(fields: [purchaseId], references: [id], onDelete: Restrict)
+  curriculumEnrollmentId String?               @map("curriculum_enrollment_id")
+  curriculumEnrollment   CurriculumEnrollment? @relation(fields: [curriculumEnrollmentId], references: [id], onDelete: Restrict)
+  programId              String?               @map("program_id")
+  program                Program?              @relation(fields: [programId], references: [id], onDelete: Restrict)
+  athleteProfileId       String                @map("athlete_profile_id")
+  athleteProfile         AthleteProfile        @relation(fields: [athleteProfileId], references: [id], onDelete: Restrict)
+  coachProfileId         String                @map("coach_profile_id")
+  coachProfile           CoachProfile          @relation(fields: [coachProfileId], references: [id], onDelete: Restrict)
+  venueProfileId         String                @map("venue_profile_id")
+  venueProfile           VenueProfile          @relation(fields: [venueProfileId], references: [id], onDelete: Restrict)
+  facilityId             String                @map("facility_id")
+  facility               VenueSportFacility    @relation(fields: [facilityId], references: [id], onDelete: Restrict)
+  startAt                DateTime              @map("start_at") @db.Timestamptz(3)
+  endAt                  DateTime              @map("end_at") @db.Timestamptz(3)
+  status                 SessionStatus         @default(BOOKED)
+  completedAt            DateTime?             @map("completed_at") @db.Timestamptz(3)
+  cancelledAt            DateTime?             @map("cancelled_at") @db.Timestamptz(3)
+  cancelReason           String?               @map("cancel_reason")
+  // If this session replaced a cancelled one, the old session.
+  rescheduledFromId      String?               @map("rescheduled_from_id")
+  rescheduledFrom        TrainingSession?      @relation("SessionReschedule", fields: [rescheduledFromId], references: [id], onDelete: Restrict)
+  rescheduledTo          TrainingSession[]     @relation("SessionReschedule")
+  createdAt              DateTime              @default(now()) @map("created_at")
+  updatedAt              DateTime              @updatedAt @map("updated_at")
+
+  changeRequests   SessionChangeRequest[] @relation("ChangeRequestSession")
+  resultOfRequests SessionChangeRequest[] @relation("ChangeRequestResultingSession")
+  skillResults     SkillResult[]
+
+  @@index([athleteProfileId, startAt])
+  @@index([coachProfileId, startAt])
+  @@index([purchaseId])
+  @@index([curriculumEnrollmentId])
+  // Reminders and "what is coming up" scans.
+  @@index([status, startAt])
+  @@map("sessions")
+}
+
+// The coach cannot attend: they cancel and propose new times.
+model SessionChangeRequest {
+  id                 String              @id @default(cuid())
+  sessionId          String              @map("session_id")
+  session            TrainingSession     @relation("ChangeRequestSession", fields: [sessionId], references: [id], onDelete: Restrict)
+  reason             String?
+  status             SessionChangeStatus @default(PENDING)
+  expiresAt          DateTime            @map("expires_at") @db.Timestamptz(3)
+  // The new session created when the athlete accepts an option.
+  resultingSessionId String?             @map("resulting_session_id")
+  resultingSession   TrainingSession?    @relation("ChangeRequestResultingSession", fields: [resultingSessionId], references: [id], onDelete: SetNull)
+  createdAt          DateTime            @default(now()) @map("created_at")
+  updatedAt          DateTime            @updatedAt @map("updated_at")
+
+  options SessionChangeOption[]
+
+  @@index([sessionId])
+  @@index([status, expiresAt])
+  @@map("session_change_requests")
+}
+
+// Up to three proposed times per request (the cap is enforced by the API).
+// Proposed times are NOT held — one may be taken before the athlete answers.
+model SessionChangeOption {
+  id              String               @id @default(cuid())
+  changeRequestId String               @map("change_request_id")
+  changeRequest   SessionChangeRequest @relation(fields: [changeRequestId], references: [id], onDelete: Cascade)
+  startAt         DateTime             @map("start_at") @db.Timestamptz(3)
+  endAt           DateTime             @map("end_at") @db.Timestamptz(3)
+  createdAt       DateTime             @default(now()) @map("created_at")
+
+  @@index([changeRequestId])
+  @@map("session_change_options")
+}
+
+// ---------------------------------------------------------------------
+// Skill progress and notifications
+// ---------------------------------------------------------------------
+
+// Every time a coach tests a skill, one row is added. Append-only: nothing
+// is edited or deleted, so the full history is kept. Expected to grow very
+// large — plan to partition by time at roughly 50M rows.
+model SkillResult {
+  id               String           @id @default(cuid())
+  athleteProfileId String           @map("athlete_profile_id")
+  athleteProfile   AthleteProfile   @relation(fields: [athleteProfileId], references: [id], onDelete: Restrict)
+  purchaseId       String?          @map("purchase_id")
+  purchase         ProgramPurchase? @relation(fields: [purchaseId], references: [id], onDelete: Restrict)
+  coachProfileId   String           @map("coach_profile_id")
+  coachProfile     CoachProfile     @relation(fields: [coachProfileId], references: [id], onDelete: Restrict)
+  skillId          String           @map("skill_id")
+  moduleId         String           @map("module_id")
+  curriculumId     String           @map("curriculum_id")
+  skill            Skill            @relation(fields: [skillId, moduleId, curriculumId], references: [id, moduleId, curriculumId], onDelete: Restrict)
+  // The session it was marked in, when there was one.
+  sessionId        String?          @map("session_id")
+  session          TrainingSession? @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+  result           SkillResultValue
+  attempts         Int?
+  successes        Int?
+  // Copy of the skill's target at the time, so editing a benchmark later
+  // never changes what an old result meant.
+  targetText       String?          @map("target_text")
+  note             String?
+  testedAt         DateTime         @default(now()) @map("tested_at") @db.Timestamptz(3)
+  createdAt        DateTime         @default(now()) @map("created_at")
+
+  statuses AthleteSkillStatus[]
+
+  @@index([athleteProfileId, testedAt(sort: Desc)])
+  @@index([purchaseId])
+  @@index([skillId])
+  @@map("skill_results")
+}
+
+// Current state: one row per athlete and skill, updated each time a result
+// is recorded, so screens never scan the history for "the latest result".
+// Progress follows the athlete across programs because skills are shared.
+model AthleteSkillStatus {
+  athleteProfileId String           @map("athlete_profile_id")
+  athleteProfile   AthleteProfile   @relation(fields: [athleteProfileId], references: [id], onDelete: Restrict)
+  skillId          String           @map("skill_id")
+  skill            Skill            @relation(fields: [skillId], references: [id], onDelete: Restrict)
+  status           SkillResultValue
+  attainedAt       DateTime?        @map("attained_at") @db.Timestamptz(3)
+  lastTestedAt     DateTime         @map("last_tested_at") @db.Timestamptz(3)
+  testCount        Int              @default(0) @map("test_count")
+  latestResultId   String           @map("latest_result_id")
+  latestResult     SkillResult      @relation(fields: [latestResultId], references: [id], onDelete: Restrict)
+  createdAt        DateTime         @default(now()) @map("created_at")
+  updatedAt        DateTime         @updatedAt @map("updated_at")
+
+  @@id([athleteProfileId, skillId])
+  @@index([skillId])
+  @@index([latestResultId])
+  @@map("athlete_skill_status")
+}
+
+// In-app message list (email is sent separately by the email service).
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String    @map("user_id")
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String
+  title     String
+  body      String?
+  // Details for opening the right screen in the app.
+  data      Json?
+  readAt    DateTime? @map("read_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("notifications")
 }

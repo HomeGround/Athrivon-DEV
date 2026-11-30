@@ -1,6 +1,21 @@
+# Athrivon-DEV stack — isolated from every other project on this machine.
+# Own compose project name (so its volumes/network are prefixed
+# `athrivon-dev_`), own container names, and its own host ports, all bound to
+# 127.0.0.1 so nothing is reachable from outside this machine unless
+# API_BIND_HOST is changed in .env (e.g. to let a phone on the same Wi-Fi
+# reach the API):
+#
+#   web      http://localhost:4400
+#   api      http://localhost:4401   (routes live under /api)
+#   postgres localhost:5436
+#   pgadmin  http://localhost:5054
+#
+# Do not rename `name:` — it matches the athrivon-dev_* data volumes.
+name: athrivon-dev
+
 services:
   web:
-    container_name: athrivon-web
+    container_name: athrivon-dev-web
     build:
       context: .
       dockerfile: apps/web/Dockerfile
@@ -12,9 +27,9 @@ services:
         # Defaults to localhost for local dev; set NEXT_PUBLIC_API_URL in the
         # root .env to the real public API URL (e.g. https://api.athrivon.com)
         # before building for production.
-        - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-http://localhost:4001}
+        - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-http://localhost:4401}
     ports:
-      - "4000:3000"
+      - "127.0.0.1:4400:3000"
     environment:
       # Runtime-only (not NEXT_PUBLIC_*, never sent to the browser) — lets
       # Server Components reach the api container directly over the compose
@@ -29,12 +44,12 @@ services:
       - athrivon-network
 
   api:
-    container_name: athrivon-api
+    container_name: athrivon-dev-api
     build:
       context: .
       dockerfile: apps/api/Dockerfile
     ports:
-      - "4001:3001"
+      - "${API_BIND_HOST:-127.0.0.1}:4401:3001"
     environment:
       # Overrides the host-facing DATABASE_URL from .env — inside the compose
       # network the DB is reachable at the `postgres` service name, not localhost.
@@ -61,14 +76,14 @@ services:
 
   postgres:
     image: postgres:16-alpine
-    container_name: athrivon-postgres
+    container_name: athrivon-dev-postgres
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-athrivon}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-athrivon}
       POSTGRES_DB: ${POSTGRES_DB:-athrivon}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5436:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
@@ -84,14 +99,14 @@ services:
 
   pgadmin:
     image: dpage/pgadmin4:latest
-    container_name: athrivon-pgadmin
+    container_name: athrivon-dev-pgadmin
     restart: unless-stopped
     environment:
       PGADMIN_DEFAULT_EMAIL: ${PGADMIN_DEFAULT_EMAIL:-admin@athrivon.dev}
       PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD:-admin}
       PGADMIN_CONFIG_SERVER_MODE: "False"
     ports:
-      - "5050:80"
+      - "127.0.0.1:5054:80"
     depends_on:
       - postgres
     volumes:
