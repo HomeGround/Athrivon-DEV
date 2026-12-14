@@ -2,9 +2,10 @@
 
 import { createClient } from "@/lib/supabase/client";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
+export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
 
-async function getAccessToken(): Promise<string> {
+/** Current Supabase access token; throws when signed out. */
+export async function getAccessToken(): Promise<string> {
   const supabase = createClient();
   const {
     data: { session },
