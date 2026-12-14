@@ -16,7 +16,9 @@ function encodeCursor(occurredAt: Date, id: string): string {
 
 function decodeCursor(cursor: string): { occurredAt: Date; id: string } {
   try {
-    const [iso, ...rest] = Buffer.from(cursor, "base64url").toString("utf8").split("|");
+    const [iso, ...rest] = Buffer.from(cursor, "base64url")
+      .toString("utf8")
+      .split("|");
     const occurredAt = new Date(iso);
     const id = rest.join("|");
     if (Number.isNaN(occurredAt.getTime()) || !id) throw new Error();
@@ -41,7 +43,10 @@ function baseWhere(query: LogQueryDto) {
   return and;
 }
 
-function page<T extends { occurredAt: Date; id: string }>(rows: T[], limit: number) {
+function page<T extends { occurredAt: Date; id: string }>(
+  rows: T[],
+  limit: number,
+) {
   const hasMore = rows.length > limit;
   const items = hasMore ? rows.slice(0, limit) : rows;
   const last = items[items.length - 1];
@@ -67,7 +72,9 @@ export class AdminLogsService {
           method: query.method,
           statusCode: query.statusCode,
           client: query.client,
-          path: query.path ? { contains: query.path, mode: "insensitive" as const } : undefined,
+          path: query.path
+            ? { contains: query.path, mode: "insensitive" as const }
+            : undefined,
         },
       ],
     } as Prisma.RequestLogWhereInput;
@@ -100,7 +107,10 @@ export class AdminLogsService {
     });
     const { items, nextCursor } = page(rows, limit);
     // BigInt can't be serialised to JSON.
-    return { items: items.map((row) => ({ ...row, txId: row.txId.toString() })), nextCursor };
+    return {
+      items: items.map((row) => ({ ...row, txId: row.txId.toString() })),
+      nextCursor,
+    };
   }
 
   async authEvents(query: AuthEventQueryDto) {
@@ -111,7 +121,9 @@ export class AdminLogsService {
         {
           userId: query.actorUserId,
           event: query.event,
-          email: query.email ? { equals: query.email, mode: "insensitive" as const } : undefined,
+          email: query.email
+            ? { equals: query.email, mode: "insensitive" as const }
+            : undefined,
         },
       ],
     } as Prisma.AuthEventWhereInput;

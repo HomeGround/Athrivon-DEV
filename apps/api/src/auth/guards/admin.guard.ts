@@ -50,7 +50,9 @@ export class AdminMfaGuard implements CanActivate {
       });
       throw new ForbiddenException({
         statusCode: 403,
-        code: enrolled ? "MFA_VERIFICATION_REQUIRED" : "MFA_ENROLLMENT_REQUIRED",
+        code: enrolled
+          ? "MFA_VERIFICATION_REQUIRED"
+          : "MFA_ENROLLMENT_REQUIRED",
         message: enrolled
           ? "Enter your authenticator app code to continue"
           : "Set up an authenticator app to continue",

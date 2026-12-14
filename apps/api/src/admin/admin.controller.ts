@@ -9,12 +9,18 @@ import {
   Query,
   Req,
 } from "@nestjs/common";
-import { AdminAuth, AdminAuthPreMfa } from "../auth/decorators/admin-auth.decorator";
+import {
+  AdminAuth,
+  AdminAuthPreMfa,
+} from "../auth/decorators/admin-auth.decorator";
 import type { AuthenticatedRequest } from "../auth/guards/supabase-auth.guard";
 import { AdminInvitesService } from "./admin-invites.service";
 import { AdminLogsService } from "./admin-logs.service";
 import { AdminUsersService } from "./admin-users.service";
-import { AcceptAdminInviteDto, CreateAdminInviteDto } from "./dto/admin-invite.dto";
+import {
+  AcceptAdminInviteDto,
+  CreateAdminInviteDto,
+} from "./dto/admin-invite.dto";
 import {
   AuthEventQueryDto,
   ChangeLogQueryDto,
@@ -51,7 +57,11 @@ export class AdminController {
         enrolled: auth.hasVerifiedMfaFactor,
         verified: auth.aal === "aal2",
         // What the app should show next: "none" means go ahead.
-        next: !auth.hasVerifiedMfaFactor ? "enroll" : auth.aal !== "aal2" ? "verify" : "none",
+        next: !auth.hasVerifiedMfaFactor
+          ? "enroll"
+          : auth.aal !== "aal2"
+            ? "verify"
+            : "none",
       },
     };
   }
@@ -80,7 +90,10 @@ export class AdminController {
 
   @Post("invites")
   @AdminAuth()
-  createInvite(@Req() req: AuthenticatedRequest, @Body() body: CreateAdminInviteDto) {
+  createInvite(
+    @Req() req: AuthenticatedRequest,
+    @Body() body: CreateAdminInviteDto,
+  ) {
     return this.invites.create(req.user, body.email);
   }
 

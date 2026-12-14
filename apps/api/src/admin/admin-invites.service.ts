@@ -21,7 +21,9 @@ const hashToken = (token: string) =>
   createHash("sha256").update(token).digest("hex");
 
 /** What the API shows about an invite — never the token or its hash. */
-function present(invite: AdminInvite & { invitedBy?: Pick<User, "fullName" | "email"> | null }) {
+function present(
+  invite: AdminInvite & { invitedBy?: Pick<User, "fullName" | "email"> | null },
+) {
   const expired = invite.status === "PENDING" && invite.expiresAt <= new Date();
   return {
     id: invite.id,
@@ -76,7 +78,10 @@ export class AdminInvitesService {
     }
 
     const pending = await this.prisma.adminInvite.findFirst({
-      where: { status: "PENDING", email: { equals: email, mode: "insensitive" } },
+      where: {
+        status: "PENDING",
+        email: { equals: email, mode: "insensitive" },
+      },
       select: { id: true },
     });
     if (pending) {
@@ -96,7 +101,11 @@ export class AdminInvitesService {
       include: { invitedBy: { select: { fullName: true, email: true } } },
     });
 
-    const emailSent = await this.sendEmail(invite.email, inviter.fullName, token);
+    const emailSent = await this.sendEmail(
+      invite.email,
+      inviter.fullName,
+      token,
+    );
     await this.events.record({
       event: "admin.invite.created",
       details: { inviteId: invite.id, invitedEmail: invite.email, emailSent },
@@ -109,7 +118,9 @@ export class AdminInvitesService {
     const invite = await this.prisma.adminInvite.findUnique({ where: { id } });
     if (!invite) throw new NotFoundException("Invite not found");
     if (invite.status !== "PENDING") {
-      throw new BadRequestException(`This invite was already ${invite.status.toLowerCase()}`);
+      throw new BadRequestException(
+        `This invite was already ${invite.status.toLowerCase()}`,
+      );
     }
 
     const token = randomBytes(32).toString("base64url");
@@ -125,7 +136,11 @@ export class AdminInvitesService {
       include: { invitedBy: { select: { fullName: true, email: true } } },
     });
 
-    const emailSent = await this.sendEmail(updated.email, inviter.fullName, token);
+    const emailSent = await this.sendEmail(
+      updated.email,
+      inviter.fullName,
+      token,
+    );
     await this.events.record({
       event: "admin.invite.resent",
       details: { inviteId: id, invitedEmail: updated.email, emailSent },
@@ -137,7 +152,9 @@ export class AdminInvitesService {
     const invite = await this.prisma.adminInvite.findUnique({ where: { id } });
     if (!invite) throw new NotFoundException("Invite not found");
     if (invite.status !== "PENDING") {
-      throw new BadRequestException(`This invite was already ${invite.status.toLowerCase()}`);
+      throw new BadRequestException(
+        `This invite was already ${invite.status.toLowerCase()}`,
+      );
     }
     const updated = await this.prisma.adminInvite.update({
       where: { id },
@@ -182,7 +199,8 @@ export class AdminInvitesService {
           data: { status: "ACCEPTED", acceptedAt: new Date() },
         });
         // Someone else accepted or revoked it in the meantime.
-        if (claimed.count !== 1) throw new ConflictException("This invite is no longer valid");
+        if (claimed.count !== 1)
+          throw new ConflictException("This invite is no longer valid");
 
         const created = await tx.user.create({
           data: {
@@ -215,11 +233,13 @@ export class AdminInvitesService {
       return { email: user.email, fullName: user.fullName };
     } catch (error) {
       // Don't leave an orphaned sign-in account behind.
-      await this.supabase.deleteAuthUser(authUser.id).catch((cleanupError: unknown) =>
-        this.logger.error(
-          `Could not clean up Supabase account ${authUser.id}: ${cleanupError instanceof Error ? cleanupError.message : String(cleanupError)}`,
-        ),
-      );
+      await this.supabase
+        .deleteAuthUser(authUser.id)
+        .catch((cleanupError: unknown) =>
+          this.logger.error(
+            `Could not clean up Supabase account ${authUser.id}: ${cleanupError instanceof Error ? cleanupError.message : String(cleanupError)}`,
+          ),
+        );
       throw error;
     }
   }
@@ -229,7 +249,11 @@ export class AdminInvitesService {
       where: { tokenHash: hashToken(token) },
     });
     // One message for unknown, used, revoked and expired — don't reveal which.
-    if (!invite || invite.status !== "PENDING" || invite.expiresAt <= new Date()) {
+    if (
+      !invite ||
+      invite.status !== "PENDING" ||
+      invite.expiresAt <= new Date()
+    ) {
       throw new BadRequestException(
         "This invite link is invalid or has expired. Ask an admin to send it again.",
       );
@@ -237,7 +261,11 @@ export class AdminInvitesService {
     return invite;
   }
 
-  private async sendEmail(to: string, inviterName: string, token: string): Promise<boolean> {
+  private async sendEmail(
+    to: string,
+    inviterName: string,
+    token: string,
+  ): Promise<boolean> {
     const link = `${this.adminWebUrl}/accept-invite?token=${encodeURIComponent(token)}`;
     try {
       const { subject, html } = adminInviteEmail({

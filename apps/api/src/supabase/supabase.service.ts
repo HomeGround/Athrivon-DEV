@@ -58,17 +58,27 @@ export class SupabaseService {
     });
 
     if (error || !data.user) {
-      if (error?.status === 422 || /already|registered|exists/i.test(error?.message ?? "")) {
-        throw new ConflictException("An account with this email already exists");
+      if (
+        error?.status === 422 ||
+        /already|registered|exists/i.test(error?.message ?? "")
+      ) {
+        throw new ConflictException(
+          "An account with this email already exists",
+        );
       }
-      throw new Error(`Supabase could not create the account: ${error?.message}`);
+      throw new Error(
+        `Supabase could not create the account: ${error?.message}`,
+      );
     }
     return data.user;
   }
 
   async deleteAuthUser(supabaseId: string): Promise<void> {
     const { error } = await this.client.auth.admin.deleteUser(supabaseId);
-    if (error) throw new Error(`Supabase could not delete the account: ${error.message}`);
+    if (error)
+      throw new Error(
+        `Supabase could not delete the account: ${error.message}`,
+      );
   }
 
   /** A banned account can no longer sign in or refresh its session. */
@@ -76,7 +86,10 @@ export class SupabaseService {
     const { error } = await this.client.auth.admin.updateUserById(supabaseId, {
       ban_duration: banned ? "876000h" : "none",
     });
-    if (error) throw new Error(`Supabase could not update the account: ${error.message}`);
+    if (error)
+      throw new Error(
+        `Supabase could not update the account: ${error.message}`,
+      );
   }
 
   /** Finds a Supabase account by email (null when none). */
@@ -88,8 +101,11 @@ export class SupabaseService {
         page,
         perPage: 200,
       });
-      if (error) throw new Error(`Supabase could not list accounts: ${error.message}`);
-      const match = data.users.find((user) => user.email?.toLowerCase() === target);
+      if (error)
+        throw new Error(`Supabase could not list accounts: ${error.message}`);
+      const match = data.users.find(
+        (user) => user.email?.toLowerCase() === target,
+      );
       if (match) return match;
       if (data.users.length < 200) return null;
     }
@@ -101,15 +117,19 @@ export class SupabaseService {
     const { data, error } = await this.client.auth.admin.mfa.listFactors({
       userId: supabaseId,
     });
-    if (error) throw new Error(`Supabase could not list factors: ${error.message}`);
+    if (error)
+      throw new Error(`Supabase could not list factors: ${error.message}`);
 
     for (const factor of data.factors) {
-      const { error: deleteError } = await this.client.auth.admin.mfa.deleteFactor({
-        id: factor.id,
-        userId: supabaseId,
-      });
+      const { error: deleteError } =
+        await this.client.auth.admin.mfa.deleteFactor({
+          id: factor.id,
+          userId: supabaseId,
+        });
       if (deleteError) {
-        throw new Error(`Supabase could not delete a factor: ${deleteError.message}`);
+        throw new Error(
+          `Supabase could not delete a factor: ${deleteError.message}`,
+        );
       }
     }
     return data.factors.length;

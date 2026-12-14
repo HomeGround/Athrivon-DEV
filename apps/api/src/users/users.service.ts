@@ -22,7 +22,12 @@ interface VenueSignupMetadata {
   amenities?: string[];
 }
 
-const SELF_SERVICE_ROLES = ["ATHLETE", "COACH", "COACH_ASSISTANT", "VENUE"] as const;
+const SELF_SERVICE_ROLES = [
+  "ATHLETE",
+  "COACH",
+  "COACH_ASSISTANT",
+  "VENUE",
+] as const;
 
 const userWithProfiles = Prisma.validator<Prisma.UserDefaultArgs>()({
   include: {
@@ -179,7 +184,9 @@ export class UsersService {
         // Signup metadata is client-controlled, so only the roles a person may
         // pick for themselves are honored. ADMIN is deliberately absent: admins
         // are created from the terminal or by invite (see AdminModule), never here.
-        role: SELF_SERVICE_ROLES.find((role) => role === metadata.role) ?? "ATHLETE",
+        role:
+          SELF_SERVICE_ROLES.find((role) => role === metadata.role) ??
+          "ATHLETE",
         isParent: metadata.is_parent === true,
       },
       ...userWithProfiles,

@@ -48,7 +48,9 @@ export class LogQueryDto {
 
 export class RequestLogQueryDto extends LogQueryDto {
   @IsOptional()
-  @Transform(({ value }) => (typeof value === "string" ? value.toUpperCase() : value))
+  @Transform(({ value }) =>
+    typeof value === "string" ? value.toUpperCase() : value,
+  )
   @IsIn(["GET", "POST", "PUT", "PATCH", "DELETE"])
   method?: string;
 
@@ -83,7 +85,9 @@ export class ChangeLogQueryDto extends LogQueryDto {
   rowId?: string;
 
   @IsOptional()
-  @Transform(({ value }) => (typeof value === "string" ? value.toUpperCase() : value))
+  @Transform(({ value }) =>
+    typeof value === "string" ? value.toUpperCase() : value,
+  )
   @IsIn(["INSERT", "UPDATE", "DELETE"])
   operation?: string;
 }

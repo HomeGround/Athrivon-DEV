@@ -30,11 +30,12 @@ model Sport {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  coachSports CoachSport[]
-  venueSports VenueSport[]
-  accessories SportAccessory[]
-  programs    Program[]
-  curricula   Curriculum[]
+  coachSports    CoachSport[]
+  venueSports    VenueSport[]
+  accessories    SportAccessory[]
+  programs       Program[]
+  curricula      Curriculum[]
+  sportCurricula SportCurriculum[]
 
   @@map("sports")
 }
@@ -178,6 +179,14 @@ model User {
   adminInvitesSent    AdminInvite[] @relation("AdminInviteInvitedBy")
   adminInviteAccepted AdminInvite?  @relation("AdminInviteAcceptedUser")
 
+  // Curriculum management (see SportCurriculum): who created a curriculum,
+  // assigned a coach to a level, wrote a version, filed or decided a change request.
+  sportCurriculaCreated  SportCurriculum[]      @relation("SportCurriculumCreatedBy")
+  coachProgramsAssigned  CoachProgram[]         @relation("CoachProgramAssignedBy")
+  programVersionsCreated ProgramVersion[]       @relation("ProgramVersionCreatedBy")
+  programChangesFiled    ProgramChangeRequest[] @relation("ProgramChangeRequestedBy")
+  programChangesDecided  ProgramChangeRequest[] @relation("ProgramChangeDecidedBy")
+
   @@map("users")
 }
 
@@ -259,25 +268,27 @@ model CoachProfile {
   addressCountry  String? @map("address_country")
   addressZipcode  String? @map("address_zipcode")
 
-  sports               CoachSport[]
-  experiences          CoachExperience[]
-  certifications       CoachCertification[]
-  achievements         CoachAchievement[]
-  mediaItems           CoachMediaItem[]
-  assistantAssignments CoachAssistantAssignment[]
-  programs             CoachProgram[]
-  venues               CoachVenue[]
-  feedback             CoachFeedback[]
-  serviceableAreas     CoachServiceableArea[]
-  athletes             AthleteCoach[]
-  programPurchases     ProgramPurchase[]
-  curriculumDecisions  CurriculumEnrollment[]
-  extensionRequests    ExtensionRequest[]
-  availabilityWeeks    CoachAvailabilityWeek[]
-  availabilityWindows  CoachAvailabilityWindow[]
-  sessions             TrainingSession[]
-  skillResults         SkillResult[]
-  actionLog            CoachActionLog[]
+  sports                CoachSport[]
+  experiences           CoachExperience[]
+  certifications        CoachCertification[]
+  achievements          CoachAchievement[]
+  mediaItems            CoachMediaItem[]
+  assistantAssignments  CoachAssistantAssignment[]
+  programs              CoachProgram[]
+  venues                CoachVenue[]
+  feedback              CoachFeedback[]
+  serviceableAreas      CoachServiceableArea[]
+  athletes              AthleteCoach[]
+  programPurchases      ProgramPurchase[]
+  curriculumDecisions   CurriculumEnrollment[]
+  extensionRequests     ExtensionRequest[]
+  availabilityWeeks     CoachAvailabilityWeek[]
+  availabilityWindows   CoachAvailabilityWindow[]
+  sessions              TrainingSession[]
+  skillResults          SkillResult[]
+  actionLog             CoachActionLog[]
+  programVersions       ProgramVersion[]
+  programChangeRequests ProgramChangeRequest[]
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -596,7 +607,7 @@ model Program {
   regime          String?
   // Total weeks across the program's curricula (derived — see
   // ProgramCurriculum). Kept required so existing readers keep working.
-  durationWeeks   Int      @map("duration_weeks")
+  durationWeeks   Int?     @map("duration_weeks")
   // No longer used: sessions per week differs by curriculum now (see
   // Curriculum.sessionsPerWeek). Optional so new programs needn't fill it.
   sessionsPerWeek Int?     @map("sessions_per_week")
@@ -610,6 +621,31 @@ model Program {
   createdAt       DateTime @default(now()) @map("created_at")
   updatedAt       DateTime @updatedAt @map("updated_at")
 
+  // ---- Admin-managed levels (see SportCurriculum) -------------------------
+  // A program that is a level of a sport curriculum sets all three of
+  // sportCurriculumId / levelNumber / tier (CHECK in the migration); legacy
+  // standalone programs leave them null. Each level has one hidden backing
+  // Curriculum stage + CurriculumModule holding its skills, so results and
+  // progress keep working unchanged.
+  sportCurriculumId  String?              @map("sport_curriculum_id")
+  sportCurriculum    SportCurriculum?     @relation(fields: [sportCurriculumId], references: [id], onDelete: Restrict)
+  levelNumber        Int?                 @map("level_number")
+  tier               LevelTier?
+  // DRAFT: only admins see it. RELEASED: coaches an admin assigned can see
+  // and publish it. "Live" is not stored: a level is live when an assigned
+  // coach has published it (CoachProgram.publishedAt).
+  releaseStatus      ProgramReleaseStatus @default(DRAFT) @map("release_status")
+  releasedAt         DateTime?            @map("released_at") @db.Timestamptz(3)
+  // The design shows ranges ("2–3 / week", "60–75 min"); the single numbers
+  // on the backing Curriculum stage hold the lower bound.
+  sessionsPerWeekMin Int?                 @map("sessions_per_week_min")
+  sessionsPerWeekMax Int?                 @map("sessions_per_week_max")
+  sessionMinutesMin  Int?                 @map("session_minutes_min")
+  sessionMinutesMax  Int?                 @map("session_minutes_max")
+
+  versions       ProgramVersion[]
+  changeRequests ProgramChangeRequest[]
+
   schedule            ProgramSchedule[]
   coaches             CoachProgram[]
   curricula           ProgramCurriculum[]
@@ -618,6 +654,8 @@ model Program {
   availabilityWindows CoachAvailabilityWindow[]
   sessions            TrainingSession[]
 
+  @@unique([sportCurriculumId, levelNumber])
+  @@index([sportCurriculumId])
   @@map("programs")
 }
 
@@ -653,6 +691,15 @@ model CoachProgram {
   program        Program      @relation(fields: [programId], references: [id], onDelete: Cascade)
   sortOrder      Int          @default(0) @map("sort_order")
   createdAt      DateTime     @default(now()) @map("created_at")
+
+  // Admin-managed levels only: which admin assigned this coach, which version
+  // of the level the coach teaches (null = the admin's own version), and when
+  // the coach published it. publishedAt set = the level is LIVE for this coach.
+  assignedByUserId String?         @map("assigned_by_user_id")
+  assignedBy       User?           @relation("CoachProgramAssignedBy", fields: [assignedByUserId], references: [id], onDelete: SetNull)
+  currentVersionId String?         @map("current_version_id")
+  currentVersion   ProgramVersion? @relation("CoachProgramCurrentVersion", fields: [currentVersionId], references: [id], onDelete: SetNull)
+  publishedAt      DateTime?       @map("published_at") @db.Timestamptz(3)
 
   @@unique([coachProfileId, programId])
   @@index([programId])
@@ -997,8 +1044,9 @@ model Skill {
   createdAt    DateTime         @default(now()) @map("created_at")
   updatedAt    DateTime         @updatedAt @map("updated_at")
 
-  results  SkillResult[]
-  statuses AthleteSkillStatus[]
+  results     SkillResult[]
+  statuses    AthleteSkillStatus[]
+  changeItems ProgramChangeItem[]
 
   @@unique([moduleId, sortOrder])
   // Target of SkillResult's composite foreign key.
@@ -1488,4 +1536,157 @@ model AuthEvent {
   @@index([userId, occurredAt(sort: Desc)])
   @@index([event, occurredAt(sort: Desc)])
   @@map("auth_events")
+}
+
+// ---------------------------------------------------------------------
+// Admin-managed curricula, levels and coach versions
+// ---------------------------------------------------------------------
+
+enum LevelTier {
+  BEGINNER     @map("beginner")
+  INTERMEDIATE @map("intermediate")
+  ADVANCED     @map("advanced")
+  TOURNAMENT   @map("tournament")
+}
+
+enum ProgramReleaseStatus {
+  DRAFT    @map("draft")
+  RELEASED @map("released")
+}
+
+enum ChangeRequestStatus {
+  WAITING  @map("waiting")
+  RETURNED @map("returned")
+  APPROVED @map("approved")
+}
+
+// What a coach can ask to change on a level. SKILL_TARGET changes one
+// skill's benchmark text; the others are numbers kept as text in the item.
+enum ChangeItemKind {
+  SKILL_TARGET      @map("skill_target")
+  SESSION_MINUTES   @map("session_minutes")
+  SESSIONS_PER_WEEK @map("sessions_per_week")
+  PRICE             @map("price")
+}
+
+enum ChangeItemDecision {
+  PENDING  @map("pending")
+  ACCEPTED @map("accepted")
+  REJECTED @map("rejected")
+}
+
+// "One curriculum per sport": the admin-built container for a sport's levels
+// (Swimming L1..L8, Badminton Beginner/Intermediate/Tournament). Each level is
+// a Program (sportCurriculumId set) whose skills the coach ticks off per
+// athlete. At most one non-archived curriculum per sport (partial unique index
+// in the migration SQL).
+model SportCurriculum {
+  id              String   @id @default(cuid())
+  sportId         String   @map("sport_id")
+  sport           Sport    @relation(fields: [sportId], references: [id], onDelete: Restrict)
+  name            String
+  // What coaches see about this curriculum.
+  description     String?
+  isArchived      Boolean  @default(false) @map("is_archived")
+  createdByUserId String?  @map("created_by_user_id")
+  createdBy       User?    @relation("SportCurriculumCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  levels Program[]
+
+  @@index([sportId])
+  @@map("sport_curricula")
+}
+
+// A version of a level. The admin's own version is v1.0 (coachProfileId null,
+// created when the level is first released; at most one per program — partial
+// unique index). Each approved change request makes the next version for that
+// coach (v1.1, v1.2, ...). `overrides` holds ONLY what differs from the
+// admin's level, e.g.
+//   { "priceMinor": 250000, "sessionMinutes": 60, "sessionsPerWeek": 3,
+//     "skillTargets": { "<skillId>": "3 m (under 6) · 5 m (6 and over)" } }
+// so skills keep their identity (athlete progress still points at them) and
+// the admin's later edits still flow through to everything not overridden.
+model ProgramVersion {
+  id              String           @id @default(cuid())
+  programId       String           @map("program_id")
+  program         Program          @relation(fields: [programId], references: [id], onDelete: Cascade)
+  coachProfileId  String?          @map("coach_profile_id")
+  coachProfile    CoachProfile?    @relation(fields: [coachProfileId], references: [id], onDelete: Cascade)
+  major           Int              @default(1)
+  minor           Int              @default(0)
+  parentVersionId String?          @map("parent_version_id")
+  parentVersion   ProgramVersion?  @relation("ProgramVersionParent", fields: [parentVersionId], references: [id], onDelete: SetNull)
+  childVersions   ProgramVersion[] @relation("ProgramVersionParent")
+  overrides       Json             @default("{}")
+  createdByUserId String?          @map("created_by_user_id")
+  createdBy       User?            @relation("ProgramVersionCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  createdAt       DateTime         @default(now()) @map("created_at")
+
+  currentFor          CoachProgram[]         @relation("CoachProgramCurrentVersion")
+  changeRequestsBased ProgramChangeRequest[] @relation("ProgramChangeBase")
+  producedBy          ProgramChangeRequest?  @relation("ProgramChangeResult")
+
+  @@unique([programId, coachProfileId, major, minor])
+  @@index([programId, coachProfileId])
+  @@map("program_versions")
+}
+
+// A coach asks the admin to adjust a level for their own batches. The admin
+// accepts or rejects each change; approving creates that coach's next version
+// from the accepted ones (rejected ones — e.g. a refused price — leave the
+// admin's value in force). Sending back needs a note (CHECK). A coach can have
+// one WAITING request per level (partial unique index).
+model ProgramChangeRequest {
+  id                String              @id @default(cuid())
+  programId         String              @map("program_id")
+  program           Program             @relation(fields: [programId], references: [id], onDelete: Restrict)
+  coachProfileId    String              @map("coach_profile_id")
+  coachProfile      CoachProfile        @relation(fields: [coachProfileId], references: [id], onDelete: Restrict)
+  // The version the coach was on when asking — the "before" of every item.
+  baseVersionId     String              @map("base_version_id")
+  baseVersion       ProgramVersion      @relation("ProgramChangeBase", fields: [baseVersionId], references: [id], onDelete: Restrict)
+  status            ChangeRequestStatus @default(WAITING)
+  // The coach's reason ("Shorter glide target for under-6s...").
+  coachNote         String?             @map("coach_note")
+  // The admin's reply; required when sending back.
+  adminNote         String?             @map("admin_note")
+  requestedByUserId String?             @map("requested_by_user_id")
+  requestedBy       User?               @relation("ProgramChangeRequestedBy", fields: [requestedByUserId], references: [id], onDelete: SetNull)
+  decidedByUserId   String?             @map("decided_by_user_id")
+  decidedBy         User?               @relation("ProgramChangeDecidedBy", fields: [decidedByUserId], references: [id], onDelete: SetNull)
+  decidedAt         DateTime?           @map("decided_at") @db.Timestamptz(3)
+  // The version an approval produced.
+  resultVersionId   String?             @unique @map("result_version_id")
+  resultVersion     ProgramVersion?     @relation("ProgramChangeResult", fields: [resultVersionId], references: [id], onDelete: SetNull)
+  createdAt         DateTime            @default(now()) @map("created_at")
+  updatedAt         DateTime            @updatedAt @map("updated_at")
+
+  items ProgramChangeItem[]
+
+  // The admin's review queue.
+  @@index([status, createdAt])
+  @@index([programId])
+  @@index([coachProfileId, status])
+  @@map("program_change_requests")
+}
+
+// One requested change. oldValue is what applied when the coach asked (text);
+// newValue is what they want. SKILL_TARGET items name the skill (CHECK).
+model ProgramChangeItem {
+  id        String               @id @default(cuid())
+  requestId String               @map("request_id")
+  request   ProgramChangeRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  kind      ChangeItemKind
+  skillId   String?              @map("skill_id")
+  skill     Skill?               @relation(fields: [skillId], references: [id], onDelete: Restrict)
+  oldValue  String?              @map("old_value")
+  newValue  String               @map("new_value")
+  decision  ChangeItemDecision   @default(PENDING)
+  createdAt DateTime             @default(now()) @map("created_at")
+
+  @@index([requestId])
+  @@index([skillId])
+  @@map("program_change_items")
 }

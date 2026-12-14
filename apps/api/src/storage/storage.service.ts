@@ -13,6 +13,9 @@ const MIME_EXTENSIONS: Record<string, string> = {
   "video/webm": "webm",
   "video/quicktime": "mov",
   "application/pdf": "pdf",
+  "application/vnd.ms-powerpoint": "ppt",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation":
+    "pptx",
   "application/msword": "doc",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document":
     "docx",
@@ -68,6 +71,27 @@ export class StorageService {
           ? "athlete-profiles"
           : "coach-profiles";
     const path = `${prefix}/${options.profileId}/${options.folder}/${randomUUID()}.${extension}`;
+
+    await this.storage
+      .bucket(this.bucketName)
+      .file(path)
+      .save(buffer, { contentType: options.mimetype });
+
+    return path;
+  }
+
+  /**
+   * Stores an admin-uploaded working document (e.g. a curriculum PDF/PPT/Word
+   * file) and returns its path. Names are random, so the link can't be
+   * guessed — but like every file in this bucket the URL is not access
+   * controlled.
+   */
+  async uploadAdminDocument(
+    buffer: Buffer,
+    options: { folder: "curricula"; mimetype: string },
+  ): Promise<string> {
+    const extension = MIME_EXTENSIONS[options.mimetype] ?? "bin";
+    const path = `admin-uploads/${options.folder}/${randomUUID()}.${extension}`;
 
     await this.storage
       .bucket(this.bucketName)

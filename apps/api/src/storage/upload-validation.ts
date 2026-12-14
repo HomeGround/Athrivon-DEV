@@ -57,3 +57,28 @@ export function validateUploadFile(
     );
   }
 }
+
+export const ADMIN_DOCUMENT_MIME_TYPES = [
+  "application/pdf",
+  "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.ms-powerpoint",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+] as const;
+
+const ADMIN_DOCUMENT_MAX_BYTES = 25 * 1024 * 1024;
+
+/** PDF / Word / PowerPoint up to 25MB — for admin working documents. */
+export function validateAdminDocument(
+  file: Express.Multer.File | undefined,
+): asserts file is Express.Multer.File {
+  if (!file) throw new BadRequestException("No file uploaded");
+  if (
+    !(ADMIN_DOCUMENT_MIME_TYPES as readonly string[]).includes(file.mimetype)
+  ) {
+    throw new BadRequestException(`Unsupported file type: ${file.mimetype}`);
+  }
+  if (file.buffer.length > ADMIN_DOCUMENT_MAX_BYTES) {
+    throw new BadRequestException("File too large — max 25MB");
+  }
+}

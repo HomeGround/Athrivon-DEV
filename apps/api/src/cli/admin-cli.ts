@@ -43,7 +43,10 @@ class CliModule {}
 
 const MIN_PASSWORD_LENGTH = 12;
 
-function parseArgs(argv: string[]): { command?: string; flags: Record<string, string | true> } {
+function parseArgs(argv: string[]): {
+  command?: string;
+  flags: Record<string, string | true>;
+} {
   const [command, ...rest] = argv;
   const flags: Record<string, string | true> = {};
   for (let i = 0; i < rest.length; i++) {
@@ -64,7 +67,10 @@ function fail(message: string): never {
   process.exit(1);
 }
 
-function requireString(flags: Record<string, string | true>, name: string): string {
+function requireString(
+  flags: Record<string, string | true>,
+  name: string,
+): string {
   const value = flags[name];
   if (typeof value !== "string" || !value.trim()) fail(`Missing --${name}`);
   return value.trim();
@@ -73,7 +79,11 @@ function requireString(flags: Record<string, string | true>, name: string): stri
 /** Reads a line without echoing it (for passwords). */
 function promptHidden(question: string): Promise<string> {
   return new Promise((resolve) => {
-    const rl = createInterface({ input: process.stdin, output: process.stdout, terminal: true });
+    const rl = createInterface({
+      input: process.stdin,
+      output: process.stdout,
+      terminal: true,
+    });
     // Mute everything the readline interface would echo after the question.
     const rlAny = rl as unknown as { _writeToOutput: (text: string) => void };
     let muted = false;
@@ -92,7 +102,9 @@ function promptHidden(question: string): Promise<string> {
 async function readPassword(): Promise<string> {
   if (process.env.ADMIN_PASSWORD) return process.env.ADMIN_PASSWORD;
   if (!process.stdin.isTTY) {
-    fail("No terminal to ask for a password — run with -it, or set ADMIN_PASSWORD.");
+    fail(
+      "No terminal to ask for a password — run with -it, or set ADMIN_PASSWORD.",
+    );
   }
   const first = await promptHidden("Password: ");
   const second = await promptHidden("Repeat password: ");
@@ -102,14 +114,19 @@ async function readPassword(): Promise<string> {
 
 async function main() {
   const { command, flags } = parseArgs(process.argv.slice(2));
-  if (!command || !["create-root", "list", "reset-mfa", "remove"].includes(command)) {
+  if (
+    !command ||
+    !["create-root", "list", "reset-mfa", "remove"].includes(command)
+  ) {
     console.log(
       "Usage: admin-cli <create-root|list|reset-mfa|remove> [options]\nSee the comment at the top of apps/api/src/cli/admin-cli.ts.",
     );
     process.exit(command ? 1 : 0);
   }
 
-  const app = await NestFactory.createApplicationContext(CliModule, { logger: ["error", "warn"] });
+  const app = await NestFactory.createApplicationContext(CliModule, {
+    logger: ["error", "warn"],
+  });
   const prisma = app.get(PrismaService);
   const supabase = app.get(SupabaseService);
   const events = app.get(AuthEventService);
@@ -122,10 +139,16 @@ async function main() {
         where: { role: "ADMIN" },
         orderBy: { createdAt: "asc" },
       });
-      if (admins.length === 0) console.log("No admins yet. Create one with: create-root");
+      if (admins.length === 0)
+        console.log("No admins yet. Create one with: create-root");
       for (const a of admins) {
-        const tags = [a.isRootAdmin ? "ROOT" : null, a.deactivatedAt ? "removed" : null].filter(Boolean);
-        console.log(`${a.email.padEnd(40)} ${a.fullName.padEnd(28)} ${tags.join(" ")}`);
+        const tags = [
+          a.isRootAdmin ? "ROOT" : null,
+          a.deactivatedAt ? "removed" : null,
+        ].filter(Boolean);
+        console.log(
+          `${a.email.padEnd(40)} ${a.fullName.padEnd(28)} ${tags.join(" ")}`,
+        );
       }
       return;
     }
@@ -134,18 +157,32 @@ async function main() {
       const email = requireString(flags, "email").toLowerCase();
       const fullName = requireString(flags, "name");
       if (await prisma.user.findFirst({ where: { isRootAdmin: true } })) {
-        fail("A root admin already exists. Use the admin page to invite more admins.");
+        fail(
+          "A root admin already exists. Use the admin page to invite more admins.",
+        );
       }
-      if (await prisma.user.findFirst({ where: { email: { equals: email, mode: "insensitive" } } })) {
+      if (
+        await prisma.user.findFirst({
+          where: { email: { equals: email, mode: "insensitive" } },
+        })
+      ) {
         fail(`An account with ${email} already exists.`);
       }
       const password =
-        typeof flags.password === "string" ? flags.password : await readPassword();
+        typeof flags.password === "string"
+          ? flags.password
+          : await readPassword();
       if (password.length < MIN_PASSWORD_LENGTH) {
-        fail(`The password must be at least ${MIN_PASSWORD_LENGTH} characters.`);
+        fail(
+          `The password must be at least ${MIN_PASSWORD_LENGTH} characters.`,
+        );
       }
 
-      const authUser = await supabase.createAuthUser({ email, password, fullName });
+      const authUser = await supabase.createAuthUser({
+        email,
+        password,
+        fullName,
+      });
       try {
         const user = await prisma.user.create({
           data: {
@@ -167,7 +204,9 @@ async function main() {
         throw error;
       }
       console.log(`\n✔ Root admin created: ${email}`);
-      console.log("  Sign in on the admin site, then set up your authenticator app (required).\n");
+      console.log(
+        "  Sign in on the admin site, then set up your authenticator app (required).\n",
+      );
       return;
     }
 
@@ -185,8 +224,12 @@ async function main() {
         email: target.email,
         details: { via: "terminal", factorsRemoved: removed },
       });
-      console.log(`\n✔ Removed ${removed} authenticator factor(s) for ${email}.`);
-      console.log("  They'll be asked to set up a new authenticator at next sign-in.\n");
+      console.log(
+        `\n✔ Removed ${removed} authenticator factor(s) for ${email}.`,
+      );
+      console.log(
+        "  They'll be asked to set up a new authenticator at next sign-in.\n",
+      );
       return;
     }
 
@@ -198,9 +241,15 @@ async function main() {
       );
     }
     if (!flags.yes && process.stdin.isTTY) {
-      const rl = createInterface({ input: process.stdin, output: process.stdout });
+      const rl = createInterface({
+        input: process.stdin,
+        output: process.stdout,
+      });
       const answer = await new Promise<string>((resolve) =>
-        rl.question(`Remove ${email}${target.isRootAdmin ? " (ROOT admin)" : ""}? Type "yes": `, resolve),
+        rl.question(
+          `Remove ${email}${target.isRootAdmin ? " (ROOT admin)" : ""}? Type "yes": `,
+          resolve,
+        ),
       );
       rl.close();
       if (answer.trim().toLowerCase() !== "yes") fail("Cancelled.");
@@ -215,16 +264,22 @@ async function main() {
         data: { deactivatedAt: new Date(), isRootAdmin: false },
       });
     });
-    await supabase.setBanned(target.supabaseId, true).catch((error: unknown) =>
-      console.warn(`! Could not ban ${email} in Supabase: ${error instanceof Error ? error.message : error}`),
-    );
+    await supabase
+      .setBanned(target.supabaseId, true)
+      .catch((error: unknown) =>
+        console.warn(
+          `! Could not ban ${email} in Supabase: ${error instanceof Error ? error.message : error}`,
+        ),
+      );
     await events.record({
       event: target.isRootAdmin ? "admin.root.removed" : "admin.removed",
       email: target.email,
       userId: target.id,
       details: { via: "terminal" },
     });
-    console.log(`\n✔ ${email} removed.${target.isRootAdmin ? " The root slot is free — run create-root to create a new first admin." : ""}\n`);
+    console.log(
+      `\n✔ ${email} removed.${target.isRootAdmin ? " The root slot is free — run create-root to create a new first admin." : ""}\n`,
+    );
   });
 
   await app.close();

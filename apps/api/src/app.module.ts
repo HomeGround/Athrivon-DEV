@@ -3,6 +3,7 @@ import { ConfigModule } from "@nestjs/config";
 import { AdminModule } from "./admin/admin.module";
 import { AthleteProfileModule } from "./athlete-profile/athlete-profile.module";
 import { AuthModule } from "./auth/auth.module";
+import { CurriculaModule } from "./curricula/curricula.module";
 import { CatalogModule } from "./catalog/catalog.module";
 import { CoachProfileModule } from "./coach-profile/coach-profile.module";
 import { CoachesModule } from "./coaches/coaches.module";
@@ -27,6 +28,7 @@ import { VenueProfileModule } from "./venue-profile/venue-profile.module";
     VenueProfileModule,
     EnquiryModule,
     AdminModule,
+    CurriculaModule,
   ],
 })
 export class AppModule implements NestModule {

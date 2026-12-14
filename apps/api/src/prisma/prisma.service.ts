@@ -78,10 +78,13 @@ export class PrismaService
       // Everything inside — including the stamp itself — must skip the
       // single-write wrapper above (it would run the stamp on a different
       // connection), hence inTx before anything else.
-      return requestContext.run({ ...(ctx ?? { requestId: "" }), inTx: true }, async () => {
-        await stampStatement(tx as unknown as PrismaClient, ctx ?? {});
-        return fn(tx);
-      });
+      return requestContext.run(
+        { ...(ctx ?? { requestId: "" }), inTx: true },
+        async () => {
+          await stampStatement(tx as unknown as PrismaClient, ctx ?? {});
+          return fn(tx);
+        },
+      );
     }, options);
   }
 }

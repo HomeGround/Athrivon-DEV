@@ -55,7 +55,9 @@ export class AdminUsersService {
     });
     if (!target) throw new NotFoundException("Admin not found");
     if (target.isRootAdmin) {
-      throw new ForbiddenException("The first admin can only be removed from the terminal");
+      throw new ForbiddenException(
+        "The first admin can only be removed from the terminal",
+      );
     }
     if (target.id === actor.id) {
       throw new BadRequestException("You can't remove your own admin access");
@@ -69,11 +71,13 @@ export class AdminUsersService {
       data: { deactivatedAt: new Date() },
     });
     // Best effort: our own deactivation check already blocks every request.
-    await this.supabase.setBanned(target.supabaseId, true).catch((error: unknown) =>
-      this.logger.error(
-        `Could not ban ${target.email} in Supabase: ${error instanceof Error ? error.message : String(error)}`,
-      ),
-    );
+    await this.supabase
+      .setBanned(target.supabaseId, true)
+      .catch((error: unknown) =>
+        this.logger.error(
+          `Could not ban ${target.email} in Supabase: ${error instanceof Error ? error.message : String(error)}`,
+        ),
+      );
     await this.events.record({
       event: "admin.removed",
       details: { removedUserId: target.id, removedEmail: target.email },
