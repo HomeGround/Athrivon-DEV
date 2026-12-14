@@ -5,9 +5,6 @@
 -- All additions are nullable or defaulted, so existing rows stay valid
 -- (existing assignments become 'active').
 
-warn The configuration property `package.json#prisma` is deprecated and will be removed in Prisma 7. Please migrate to a Prisma config file (e.g., `prisma.config.ts`).
-For more information, see: https://pris.ly/prisma-config
-
 -- CreateEnum
 CREATE TYPE "AssistantAssignmentStatus" AS ENUM ('active', 'revoked');
 
