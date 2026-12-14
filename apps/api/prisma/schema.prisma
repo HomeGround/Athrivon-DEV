@@ -143,8 +143,23 @@ model User {
   venueFeedbackGiven    VenueFeedback[]
   venueSportIssuesFiled VenueSportIssue[]
   programPurchasesMade  ProgramPurchase[]
-  extensionDecisions    ExtensionRequest[]
+  extensionDecisions    ExtensionRequest[] @relation("ExtensionDecidedBy")
   notifications         Notification[]
+
+  // Coach-assistant delegation (see CoachAssistantAssignment): who granted /
+  // revoked an assignment, and which account actually performed a coach-side
+  // action. A row's coachProfileId always names the COACH the action belongs
+  // to; these name the human who did it (the coach themself, or an assistant).
+  assistantAssignmentsGranted CoachAssistantAssignment[] @relation("AssignmentAssignedBy")
+  assistantAssignmentsRevoked CoachAssistantAssignment[] @relation("AssignmentRevokedBy")
+  coachActionsPerformed       CoachActionLog[]
+  skillResultsRecorded        SkillResult[]              @relation("SkillResultRecordedBy")
+  sessionsCompleted           TrainingSession[]          @relation("SessionCompletedBy")
+  sessionsCancelled           TrainingSession[]          @relation("SessionCancelledBy")
+  enrollmentDecisionsMade     CurriculumEnrollment[]     @relation("EnrollmentDecidedBy")
+  extensionsRequested         ExtensionRequest[]         @relation("ExtensionRequestedBy")
+  changeRequestsMade          SessionChangeRequest[]     @relation("ChangeRequestedBy")
+  availabilityWeeksSubmitted  CoachAvailabilityWeek[]    @relation("AvailabilityWeekSubmittedBy")
 
   @@map("users")
 }
@@ -245,6 +260,7 @@ model CoachProfile {
   availabilityWindows  CoachAvailabilityWindow[]
   sessions             TrainingSession[]
   skillResults         SkillResult[]
+  actionLog            CoachActionLog[]
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -723,18 +739,75 @@ model CoachAssistantProfile {
   @@map("coach_assistant_profiles")
 }
 
-// Many-to-many: one assistant can work under multiple coaches, and one
-// coach can have multiple assistants.
+enum AssistantAssignmentStatus {
+  ACTIVE  @map("active")
+  REVOKED @map("revoked")
+}
+
+// Delegation: an ACTIVE row lets the assistant act AS that coach — they can
+// do everything the coach can (profile, availability, sessions, skill
+// results, extension requests, ...), with no per-feature scoping. Many-to-many:
+// one assistant can work under multiple coaches, and one coach can have
+// multiple assistants.
+//
+// The API resolves "who is the coach for this request" once: a COACH acts as
+// their own profile; a COACH_ASSISTANT names a coach (acting-coach header)
+// and is allowed only if an ACTIVE row exists here. Everything they create or
+// change is stored against the coach (coachProfileId), never the assistant,
+// so athletes, venues and reviews see one coach identity; the assistant's
+// account is recorded in the *ByUserId columns and CoachActionLog instead.
+//
+// A revoked row is kept (status REVOKED + revokedAt) so past actions still
+// trace back to a real assignment; re-assigning flips the same row back to
+// ACTIVE (the pair is unique). Assignments are created by an admin for now
+// (dashboard still to come); assignedByUserId records who.
 model CoachAssistantAssignment {
-  id                      String                @id @default(cuid())
-  coachAssistantProfileId String                @map("coach_assistant_profile_id")
-  coachAssistantProfile   CoachAssistantProfile @relation(fields: [coachAssistantProfileId], references: [id], onDelete: Cascade)
-  coachProfileId          String                @map("coach_profile_id")
-  coachProfile            CoachProfile          @relation(fields: [coachProfileId], references: [id], onDelete: Cascade)
-  assignedAt              DateTime              @default(now()) @map("assigned_at")
+  id                      String                    @id @default(cuid())
+  coachAssistantProfileId String                    @map("coach_assistant_profile_id")
+  coachAssistantProfile   CoachAssistantProfile     @relation(fields: [coachAssistantProfileId], references: [id], onDelete: Cascade)
+  coachProfileId          String                    @map("coach_profile_id")
+  coachProfile            CoachProfile              @relation(fields: [coachProfileId], references: [id], onDelete: Cascade)
+  status                  AssistantAssignmentStatus @default(ACTIVE)
+  assignedAt              DateTime                  @default(now()) @map("assigned_at")
+  // SetNull: the grant/revoke history survives the granting account's deletion.
+  assignedByUserId        String?                   @map("assigned_by_user_id")
+  assignedByUser          User?                     @relation("AssignmentAssignedBy", fields: [assignedByUserId], references: [id], onDelete: SetNull)
+  revokedAt               DateTime?                 @map("revoked_at") @db.Timestamptz(3)
+  revokedByUserId         String?                   @map("revoked_by_user_id")
+  revokedByUser           User?                     @relation("AssignmentRevokedBy", fields: [revokedByUserId], references: [id], onDelete: SetNull)
 
   @@unique([coachAssistantProfileId, coachProfileId])
+  // "Who are this coach's active assistants" — the unique above leads with the
+  // assistant, so this serves the coach-side lookup.
+  @@index([coachProfileId, status])
   @@map("coach_assistant_assignments")
+}
+
+// Append-only trail of coach-side changes: one row per write made on a
+// coach's behalf, whether by the coach or an assistant. Covers the editable
+// profile content (sports, experience, media, ...) where the rows themselves
+// have no "last edited by". Domain events with their own table (session
+// results, decisions, ...) additionally carry a *ByUserId column.
+model CoachActionLog {
+  id             String       @id @default(cuid())
+  coachProfileId String       @map("coach_profile_id")
+  coachProfile   CoachProfile @relation(fields: [coachProfileId], references: [id], onDelete: Cascade)
+  // The human who did it. SetNull so the log outlives an account deletion.
+  actorUserId    String?      @map("actor_user_id")
+  actor          User?        @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+  // True when an assistant acted for the coach (actor is not the coach's own user).
+  viaAssistant   Boolean      @default(false) @map("via_assistant")
+  // Dotted verb, e.g. "coach_sport.create", "session.cancel".
+  action         String
+  entityType     String       @map("entity_type")
+  entityId       String?      @map("entity_id")
+  // Small before/after or request summary — never file contents or secrets.
+  details        Json?
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([coachProfileId, createdAt(sort: Desc)])
+  @@index([actorUserId, createdAt(sort: Desc)])
+  @@map("coach_action_log")
 }
 
 // Submitted anonymously from the public landing page's Program Enquiry
@@ -1005,6 +1078,10 @@ model CurriculumEnrollment {
   status            CurriculumEnrollmentStatus @default(LOCKED)
   decidedByCoachId  String?                    @map("decided_by_coach_id")
   decidedByCoach    CoachProfile?              @relation(fields: [decidedByCoachId], references: [id], onDelete: Restrict)
+  // The account that actually made the call — the coach, or an assistant
+  // acting for them. decidedByCoachId stays the coach either way.
+  decidedByUserId   String?                    @map("decided_by_user_id")
+  decidedByUser     User?                      @relation("EnrollmentDecidedBy", fields: [decidedByUserId], references: [id], onDelete: SetNull)
   decidedAt         DateTime?                  @map("decided_at") @db.Timestamptz(3)
   note              String?
   createdAt         DateTime                   @default(now()) @map("created_at")
@@ -1026,12 +1103,15 @@ model ExtensionRequest {
   curriculumEnrollment   CurriculumEnrollment   @relation(fields: [curriculumEnrollmentId], references: [id], onDelete: Restrict)
   requestedByCoachId     String                 @map("requested_by_coach_id")
   requestedByCoach       CoachProfile           @relation(fields: [requestedByCoachId], references: [id], onDelete: Restrict)
+  // The account that filed it — the coach, or an assistant acting for them.
+  requestedByUserId      String?                @map("requested_by_user_id")
+  requestedByUser        User?                  @relation("ExtensionRequestedBy", fields: [requestedByUserId], references: [id], onDelete: SetNull)
   extraSessionsRequested Int                    @map("extra_sessions_requested")
   reason                 String?
   status                 ExtensionRequestStatus @default(PENDING)
   extraSessionsApproved  Int?                   @map("extra_sessions_approved")
   decidedByUserId        String?                @map("decided_by_user_id")
-  decidedByUser          User?                  @relation(fields: [decidedByUserId], references: [id], onDelete: Restrict)
+  decidedByUser          User?                  @relation("ExtensionDecidedBy", fields: [decidedByUserId], references: [id], onDelete: Restrict)
   decidedAt              DateTime?              @map("decided_at") @db.Timestamptz(3)
   createdAt              DateTime               @default(now()) @map("created_at")
   updatedAt              DateTime               @updatedAt @map("updated_at")
@@ -1050,13 +1130,16 @@ model ExtensionRequest {
 // Separates "published, nothing free" from "never filled in"; athletes see
 // slots only for published weeks.
 model CoachAvailabilityWeek {
-  id             String       @id @default(cuid())
-  coachProfileId String       @map("coach_profile_id")
-  coachProfile   CoachProfile @relation(fields: [coachProfileId], references: [id], onDelete: Cascade)
-  programId      String       @map("program_id")
-  program        Program      @relation(fields: [programId], references: [id], onDelete: Cascade)
-  weekStart      DateTime     @map("week_start") @db.Date
-  submittedAt    DateTime     @default(now()) @map("submitted_at") @db.Timestamptz(3)
+  id                String       @id @default(cuid())
+  coachProfileId    String       @map("coach_profile_id")
+  coachProfile      CoachProfile @relation(fields: [coachProfileId], references: [id], onDelete: Cascade)
+  programId         String       @map("program_id")
+  program           Program      @relation(fields: [programId], references: [id], onDelete: Cascade)
+  weekStart         DateTime     @map("week_start") @db.Date
+  submittedAt       DateTime     @default(now()) @map("submitted_at") @db.Timestamptz(3)
+  // Who published it — the coach, or an assistant acting for them.
+  submittedByUserId String?      @map("submitted_by_user_id")
+  submittedByUser   User?        @relation("AvailabilityWeekSubmittedBy", fields: [submittedByUserId], references: [id], onDelete: SetNull)
 
   @@unique([coachProfileId, programId, weekStart])
   @@index([programId])
@@ -1107,7 +1190,13 @@ model TrainingSession {
   endAt                  DateTime              @map("end_at") @db.Timestamptz(3)
   status                 SessionStatus         @default(BOOKED)
   completedAt            DateTime?             @map("completed_at") @db.Timestamptz(3)
+  // Who marked it completed / cancelled it — the coach, an assistant acting
+  // for them, or (for athlete cancellations) the athlete's account.
+  completedByUserId      String?               @map("completed_by_user_id")
+  completedByUser        User?                 @relation("SessionCompletedBy", fields: [completedByUserId], references: [id], onDelete: SetNull)
   cancelledAt            DateTime?             @map("cancelled_at") @db.Timestamptz(3)
+  cancelledByUserId      String?               @map("cancelled_by_user_id")
+  cancelledByUser        User?                 @relation("SessionCancelledBy", fields: [cancelledByUserId], references: [id], onDelete: SetNull)
   cancelReason           String?               @map("cancel_reason")
   // If this session replaced a cancelled one, the old session.
   rescheduledFromId      String?               @map("rescheduled_from_id")
@@ -1134,6 +1223,9 @@ model SessionChangeRequest {
   id                 String              @id @default(cuid())
   sessionId          String              @map("session_id")
   session            TrainingSession     @relation("ChangeRequestSession", fields: [sessionId], references: [id], onDelete: Restrict)
+  // The account that raised it — the coach, or an assistant acting for them.
+  requestedByUserId  String?             @map("requested_by_user_id")
+  requestedByUser    User?               @relation("ChangeRequestedBy", fields: [requestedByUserId], references: [id], onDelete: SetNull)
   reason             String?
   status             SessionChangeStatus @default(PENDING)
   expiresAt          DateTime            @map("expires_at") @db.Timestamptz(3)
@@ -1179,6 +1271,10 @@ model SkillResult {
   purchase         ProgramPurchase? @relation(fields: [purchaseId], references: [id], onDelete: Restrict)
   coachProfileId   String           @map("coach_profile_id")
   coachProfile     CoachProfile     @relation(fields: [coachProfileId], references: [id], onDelete: Restrict)
+  // The account that entered the result — the coach, or an assistant acting
+  // for them. coachProfileId stays the coach either way.
+  recordedByUserId String?          @map("recorded_by_user_id")
+  recordedByUser   User?            @relation("SkillResultRecordedBy", fields: [recordedByUserId], references: [id], onDelete: SetNull)
   skillId          String           @map("skill_id")
   moduleId         String           @map("module_id")
   curriculumId     String           @map("curriculum_id")
