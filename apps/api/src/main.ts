@@ -1,12 +1,33 @@
 import "reflect-metadata";
 import { NestFactory } from "@nestjs/core";
-import { ValidationPipe } from "@nestjs/common";
+import { Logger, ValidationPipe } from "@nestjs/common";
+import type { NestExpressApplication } from "@nestjs/platform-express";
 import { AppModule } from "./app.module";
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
-  app.enableCors();
+  // Number of reverse proxies in front of the API (e.g. 1 for one nginx/Caddy
+  // hop). Needed so request logs record the real client IP. Unset = trust none.
+  const trustProxy = process.env.TRUST_PROXY;
+  if (trustProxy) app.set("trust proxy", Number(trustProxy));
+
+  // Comma-separated list of browser origins allowed to call the API, e.g.
+  // "https://athrivon.com,https://admin.athrivon.com". Requests with no Origin
+  // header (the mobile apps, curl) are always allowed. Unset = any origin, as
+  // before — set it in production.
+  const origins = (process.env.CORS_ORIGINS ?? "")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+  if (origins.length > 0) {
+    app.enableCors({ origin: origins });
+  } else {
+    app.enableCors();
+    new Logger("Bootstrap").warn(
+      "CORS_ORIGINS is not set — the API accepts browser requests from any origin.",
+    );
+  }
 
   app.useGlobalPipes(
     new ValidationPipe({
@@ -17,6 +38,7 @@ async function bootstrap() {
   );
 
   app.setGlobalPrefix("api");
+  app.enableShutdownHooks();
 
   const port = process.env.PORT ?? 3001;
   await app.listen(port);

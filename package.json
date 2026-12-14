@@ -25,7 +25,8 @@
     "docker:down": "docker compose down",
     "prisma:migrate": "npm run prisma:migrate -w apps/api",
     "prisma:generate": "npm run prisma:generate -w apps/api",
-    "db:studio": "npm run db:studio -w apps/api"
+    "db:studio": "npm run db:studio -w apps/api",
+    "admin": "npm run admin -w apps/api --"
   },
   "devDependencies": {
     "typescript": "^5"

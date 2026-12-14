@@ -66,6 +66,9 @@ services:
       - SMTP_PASSWORD=${SMTP_PASSWORD}
       - EMAIL_FROM=${EMAIL_FROM:-no-reply@athrivon.com}
       - ENQUIRY_NOTIFICATION_EMAIL=${ENQUIRY_NOTIFICATION_EMAIL}
+      - ADMIN_WEB_URL=${ADMIN_WEB_URL:-https://admin.athrivon.com}
+      - CORS_ORIGINS=${CORS_ORIGINS}
+      - TRUST_PROXY=${TRUST_PROXY}
       - PORT=3001
     restart: unless-stopped
     depends_on:

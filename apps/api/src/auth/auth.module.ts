@@ -4,6 +4,7 @@ import { StorageModule } from "../storage/storage.module";
 import { UsersController } from "../users/users.controller";
 import { UsersService } from "../users/users.service";
 import { AuthService } from "./auth.service";
+import { AdminGuard, AdminMfaGuard } from "./guards/admin.guard";
 import { SupabaseAuthGuard } from "./guards/supabase-auth.guard";
 
 // Users and Auth are folded into one module: UsersService exists only to
@@ -15,7 +16,19 @@ import { SupabaseAuthGuard } from "./guards/supabase-auth.guard";
 @Module({
   imports: [StorageModule, CatalogModule],
   controllers: [UsersController],
-  providers: [AuthService, UsersService, SupabaseAuthGuard],
-  exports: [AuthService, UsersService, SupabaseAuthGuard],
+  providers: [
+    AuthService,
+    UsersService,
+    SupabaseAuthGuard,
+    AdminGuard,
+    AdminMfaGuard,
+  ],
+  exports: [
+    AuthService,
+    UsersService,
+    SupabaseAuthGuard,
+    AdminGuard,
+    AdminMfaGuard,
+  ],
 })
 export class AuthModule {}

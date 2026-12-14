@@ -12,6 +12,9 @@ enum Role {
   COACH           @map("coach")
   COACH_ASSISTANT @map("coach_assistant")
   VENUE           @map("venue")
+  // Platform staff. Never self-assigned at signup: the first admin is created
+  // from the terminal (isRootAdmin) and every other admin joins by invite.
+  ADMIN           @map("admin")
 }
 
 // Platform-wide catalogs — the single source of truth for sport/city values,
@@ -119,21 +122,30 @@ model Community {
 }
 
 model User {
-  id         String   @id @default(cuid())
-  supabaseId String   @unique @map("supabase_id")
-  email      String   @unique
-  fullName   String   @map("full_name")
-  mobile     String?
-  role       Role
+  id            String    @id @default(cuid())
+  supabaseId    String    @unique @map("supabase_id")
+  email         String    @unique
+  fullName      String    @map("full_name")
+  mobile        String?
+  role          Role
   // ATHLETE-only signup choice (the "I'm a parent signing up on behalf of
   // my child" checkbox) — gates whether this account may add child
   // AthleteProfile rows. Meaningless for every other role. A plain
   // (non-parent) athlete has exactly one AthleteProfile (isSelf: true) and
   // can never add more; a parent additionally gets child profiles under
   // the same account, no separate login per child.
-  isParent   Boolean  @default(false) @map("is_parent")
-  createdAt  DateTime @default(now()) @map("created_at")
-  updatedAt  DateTime @updatedAt @map("updated_at")
+  isParent      Boolean   @default(false) @map("is_parent")
+  // ADMIN only. The very first admin, created from the terminal. At most one
+  // row can have this set (partial unique index), and the database refuses to
+  // delete it or change its role / flag / deactivation unless the terminal
+  // command sets the app.allow_root_change bypass — see the admin_foundation
+  // migration. Nobody can remove this admin through the app or the API.
+  isRootAdmin   Boolean   @default(false) @map("is_root_admin")
+  // Set when an admin is removed. The row is kept so logs and history still
+  // point at a real account; a deactivated account can no longer sign in.
+  deactivatedAt DateTime? @map("deactivated_at") @db.Timestamptz(3)
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
 
   athleteProfiles       AthleteProfile[]
   coachProfile          CoachProfile?
@@ -160,6 +172,11 @@ model User {
   extensionsRequested         ExtensionRequest[]         @relation("ExtensionRequestedBy")
   changeRequestsMade          SessionChangeRequest[]     @relation("ChangeRequestedBy")
   availabilityWeeksSubmitted  CoachAvailabilityWeek[]    @relation("AvailabilityWeekSubmittedBy")
+
+  // Admin invites: the ones this admin sent, and the invite this account was
+  // created from (null for the terminal-created first admin).
+  adminInvitesSent    AdminInvite[] @relation("AdminInviteInvitedBy")
+  adminInviteAccepted AdminInvite?  @relation("AdminInviteAcceptedUser")
 
   @@map("users")
 }
@@ -1338,4 +1355,137 @@ model Notification {
 
   @@index([userId, createdAt(sort: Desc)])
   @@map("notifications")
+}
+
+// ---------------------------------------------------------------------
+// Admin access
+// ---------------------------------------------------------------------
+
+enum AdminInviteStatus {
+  PENDING  @map("pending")
+  ACCEPTED @map("accepted")
+  REVOKED  @map("revoked")
+}
+
+// An admin invites a new admin by email. The emailed link carries a random
+// token; only its SHA-256 hash is stored. A pending invite is valid for one
+// hour; "expired" is not a status, it is a pending row whose expiresAt has
+// passed — sending it again issues a new token and a new hour on the same
+// row. Inviting an email that already has an account is rejected. At most one
+// pending invite per email (partial unique index in the migration SQL).
+model AdminInvite {
+  id              String            @id @default(cuid())
+  email           String
+  tokenHash       String            @unique @map("token_hash")
+  status          AdminInviteStatus @default(PENDING)
+  invitedByUserId String?           @map("invited_by_user_id")
+  invitedBy       User?             @relation("AdminInviteInvitedBy", fields: [invitedByUserId], references: [id], onDelete: SetNull)
+  expiresAt       DateTime          @map("expires_at") @db.Timestamptz(3)
+  lastSentAt      DateTime          @default(now()) @map("last_sent_at") @db.Timestamptz(3)
+  sendCount       Int               @default(1) @map("send_count")
+  acceptedAt      DateTime?         @map("accepted_at") @db.Timestamptz(3)
+  acceptedUserId  String?           @unique @map("accepted_user_id")
+  acceptedUser    User?             @relation("AdminInviteAcceptedUser", fields: [acceptedUserId], references: [id], onDelete: SetNull)
+  createdAt       DateTime          @default(now()) @map("created_at")
+  updatedAt       DateTime          @updatedAt @map("updated_at")
+
+  @@index([email])
+  @@index([status, expiresAt])
+  @@map("admin_invites")
+}
+
+// ---------------------------------------------------------------------
+// Platform logs (append-only, kept forever)
+// ---------------------------------------------------------------------
+//
+// Three tables, partitioned by month on occurred_at (the partitions and the
+// functions that create them live in the migration SQL — Prisma only sees
+// the parent tables). Database triggers refuse UPDATE, DELETE and TRUNCATE on
+// them, so nobody — admins included — can edit or erase a log line from the
+// app. Deliberately NO foreign keys to users: a log line must outlive the
+// account it describes, so the actor's id, email and role are copied in.
+// Phone numbers are masked before they are written (see audit_mask_row).
+
+// One row per API call, from web, mobile and admin alike (reads included).
+// Request bodies, headers and query strings are never stored — they can
+// carry passwords and tokens.
+model RequestLog {
+  id           String   @default(dbgenerated("(gen_random_uuid())::text"))
+  occurredAt   DateTime @default(now()) @map("occurred_at") @db.Timestamptz(3)
+  requestId    String   @map("request_id")
+  actorUserId  String?  @map("actor_user_id")
+  actorEmail   String?  @map("actor_email")
+  actorRole    String?  @map("actor_role")
+  ip           String?
+  userAgent    String?  @map("user_agent")
+  // Self-reported app name from the X-Client header (web, admin-web, mobile…).
+  client       String?
+  origin       String?
+  method       String
+  path         String
+  // Route pattern, e.g. /api/admin/invites/:id — groups calls in the log.
+  route        String?
+  statusCode   Int      @map("status_code")
+  durationMs   Int      @map("duration_ms")
+  errorMessage String?  @map("error_message")
+
+  @@id([id, occurredAt])
+  @@index([occurredAt(sort: Desc)])
+  @@index([actorUserId, occurredAt(sort: Desc)])
+  @@index([requestId])
+  @@index([statusCode, occurredAt(sort: Desc)])
+  @@map("request_log")
+}
+
+// One row per row changed in ANY table, written by a trigger. requestId links
+// it to the RequestLog row that caused it; it is empty for changes made
+// outside the API (scripts, the Supabase dashboard, direct SQL).
+model AuditRowChange {
+  id             String   @default(dbgenerated("(gen_random_uuid())::text"))
+  occurredAt     DateTime @default(now()) @map("occurred_at") @db.Timestamptz(3)
+  requestId      String?  @map("request_id")
+  actorUserId    String?  @map("actor_user_id")
+  // The database login that made the change (the API's, or someone else's).
+  dbRole         String   @map("db_role")
+  txId           BigInt   @map("tx_id")
+  tableName      String   @map("table_name")
+  // Primary key of the changed row (composite keys joined with a comma).
+  rowId          String?  @map("row_id")
+  // INSERT, UPDATE or DELETE.
+  operation      String
+  // UPDATE rows hold only the columns that changed (old and new side).
+  changedColumns String[] @map("changed_columns")
+  oldValues      Json?    @map("old_values")
+  newValues      Json?    @map("new_values")
+
+  @@id([id, occurredAt])
+  @@index([occurredAt(sort: Desc)])
+  @@index([tableName, rowId, occurredAt(sort: Desc)])
+  @@index([actorUserId, occurredAt(sort: Desc)])
+  @@index([requestId])
+  @@map("audit_row_changes")
+}
+
+// Sign-ins, 2FA, invites and other security events. "api" rows are written by
+// this API; "supabase" rows are copied from Supabase's own auth audit log when
+// the API runs against a database that has one.
+model AuthEvent {
+  id         String   @default(dbgenerated("(gen_random_uuid())::text"))
+  occurredAt DateTime @default(now()) @map("occurred_at") @db.Timestamptz(3)
+  // Dotted verb, e.g. "admin.invite.sent", "admin.access.denied", "login".
+  event      String
+  success    Boolean  @default(true)
+  userId     String?  @map("user_id")
+  email      String?
+  ip         String?
+  userAgent  String?  @map("user_agent")
+  source     String   @default("api")
+  sourceRef  String?  @map("source_ref")
+  details    Json?
+
+  @@id([id, occurredAt])
+  @@index([occurredAt(sort: Desc)])
+  @@index([userId, occurredAt(sort: Desc)])
+  @@index([event, occurredAt(sort: Desc)])
+  @@map("auth_events")
 }
