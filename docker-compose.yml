@@ -69,6 +69,7 @@ services:
       - ADMIN_WEB_URL=${ADMIN_WEB_URL:-https://admin.athrivon.com}
       - CORS_ORIGINS=${CORS_ORIGINS}
       - TRUST_PROXY=${TRUST_PROXY}
+      - ADMIN_REQUIRE_MFA=${ADMIN_REQUIRE_MFA:-true}
       - PORT=3001
     restart: unless-stopped
     depends_on:

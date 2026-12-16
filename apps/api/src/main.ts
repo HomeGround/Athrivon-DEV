@@ -3,6 +3,7 @@ import { NestFactory } from "@nestjs/core";
 import { Logger, ValidationPipe } from "@nestjs/common";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { AppModule } from "./app.module";
+import { adminMfaRequired } from "./auth/admin-mfa";
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
@@ -36,6 +37,12 @@ async function bootstrap() {
       forbidNonWhitelisted: true,
     }),
   );
+
+  if (!adminMfaRequired()) {
+    new Logger("Bootstrap").warn(
+      "ADMIN_REQUIRE_MFA=false — admin routes accept password-only sign-in. Staging only: remove this before production.",
+    );
+  }
 
   app.setGlobalPrefix("api");
   app.enableShutdownHooks();

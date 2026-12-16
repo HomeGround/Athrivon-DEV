@@ -5,6 +5,7 @@ import {
   Injectable,
 } from "@nestjs/common";
 import { AuthEventService } from "../../logging/auth-event.service";
+import { adminMfaRequired } from "../admin-mfa";
 import type { AuthenticatedRequest } from "./supabase-auth.guard";
 
 /** Must run after SupabaseAuthGuard: only ADMIN accounts get through. */
@@ -37,6 +38,9 @@ export class AdminMfaGuard implements CanActivate {
   constructor(private readonly events: AuthEventService) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
+    // Temporary staging switch (ADMIN_REQUIRE_MFA=false). See admin-mfa.ts.
+    if (!adminMfaRequired()) return true;
+
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
 
     if (request.auth.aal !== "aal2") {

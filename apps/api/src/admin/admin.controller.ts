@@ -13,6 +13,7 @@ import {
   AdminAuth,
   AdminAuthPreMfa,
 } from "../auth/decorators/admin-auth.decorator";
+import { adminMfaRequired } from "../auth/admin-mfa";
 import type { AuthenticatedRequest } from "../auth/guards/supabase-auth.guard";
 import { AdminInvitesService } from "./admin-invites.service";
 import { AdminLogsService } from "./admin-logs.service";
@@ -46,22 +47,25 @@ export class AdminController {
   @AdminAuthPreMfa()
   me(@Req() req: AuthenticatedRequest) {
     const { user, auth } = req;
+    const required = adminMfaRequired();
     return {
       id: user.id,
       email: user.email,
       fullName: user.fullName,
       isRootAdmin: user.isRootAdmin,
       mfa: {
-        // Always true for admins; lets the apps stay generic.
-        required: true,
+        // true unless ADMIN_REQUIRE_MFA=false (staging only).
+        required,
         enrolled: auth.hasVerifiedMfaFactor,
         verified: auth.aal === "aal2",
         // What the app should show next: "none" means go ahead.
-        next: !auth.hasVerifiedMfaFactor
-          ? "enroll"
-          : auth.aal !== "aal2"
-            ? "verify"
-            : "none",
+        next: !required
+          ? "none"
+          : !auth.hasVerifiedMfaFactor
+            ? "enroll"
+            : auth.aal !== "aal2"
+              ? "verify"
+              : "none",
       },
     };
   }
