@@ -6,7 +6,10 @@ import { AppModule } from "./app.module";
 import { adminMfaRequired } from "./auth/admin-mfa";
 
 async function bootstrap() {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    // The payment webhook's signature is checked against the exact bytes sent.
+    rawBody: true,
+  });
 
   // Number of reverse proxies in front of the API (e.g. 1 for one nginx/Caddy
   // hop). Needed so request logs record the real client IP. Unset = trust none.

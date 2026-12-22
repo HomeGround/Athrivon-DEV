@@ -66,4 +66,13 @@ export class CatalogService {
     if (!city) throw new NotFoundException("City not found");
     return city;
   }
+
+  /** Validates a community id before it's written onto an AthleteProfile row. */
+  async requireActiveCommunity(communityId: string) {
+    const community = await this.prisma.community.findFirst({
+      where: { id: communityId, isActive: true },
+    });
+    if (!community) throw new NotFoundException("Community not found");
+    return community;
+  }
 }

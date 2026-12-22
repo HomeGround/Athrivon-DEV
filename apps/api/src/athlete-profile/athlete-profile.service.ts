@@ -38,6 +38,9 @@ export class AthleteProfileService {
 
   private async sharedUpdateData(input: UpdateAthleteProfileDto) {
     if (input.cityId) await this.catalog.requireActiveCity(input.cityId);
+    if (input.communityId) {
+      await this.catalog.requireActiveCommunity(input.communityId);
+    }
 
     return {
       ...(input.fullName !== undefined && { fullName: input.fullName }),
@@ -72,6 +75,9 @@ export class AthleteProfileService {
         headline: optionalString(input.headline),
       }),
       ...(input.cityId !== undefined && { cityId: input.cityId || null }),
+      ...(input.communityId !== undefined && {
+        communityId: input.communityId || null,
+      }),
       ...(input.emergencyContact !== undefined && {
         emergencyContact: optionalString(input.emergencyContact),
       }),
@@ -119,6 +125,9 @@ export class AthleteProfileService {
     }
 
     if (input.cityId) await this.catalog.requireActiveCity(input.cityId);
+    if (input.communityId) {
+      await this.catalog.requireActiveCommunity(input.communityId);
+    }
 
     return this.prisma.athleteProfile.create({
       data: {
@@ -135,6 +144,7 @@ export class AthleteProfileService {
         addressZipcode: optionalString(input.addressZipcode),
         communityVenueName: optionalString(input.communityVenueName),
         cityId: input.cityId || null,
+        communityId: input.communityId || null,
         emergencyContact: optionalString(input.emergencyContact),
         emergencyPhone: optionalString(input.emergencyPhone),
       },

@@ -37,6 +37,8 @@ model Sport {
   curricula      Curriculum[]
   sportCurricula SportCurriculum[]
 
+  promoCodes PromoCode[]
+
   @@map("sports")
 }
 
@@ -186,6 +188,8 @@ model User {
   programVersionsCreated ProgramVersion[]       @relation("ProgramVersionCreatedBy")
   programChangesFiled    ProgramChangeRequest[] @relation("ProgramChangeRequestedBy")
   programChangesDecided  ProgramChangeRequest[] @relation("ProgramChangeDecidedBy")
+  savedPrograms          SavedProgram[]
+  createdPromoCodes      PromoCode[]            @relation("PromoCodeCreatedBy")
 
   @@map("users")
 }
@@ -654,6 +658,8 @@ model Program {
   availabilityWindows CoachAvailabilityWindow[]
   sessions            TrainingSession[]
 
+  promoCodes PromoCode[]
+
   @@unique([sportCurriculumId, levelNumber])
   @@index([sportCurriculumId])
   @@map("programs")
@@ -700,6 +706,8 @@ model CoachProgram {
   currentVersionId String?         @map("current_version_id")
   currentVersion   ProgramVersion? @relation("CoachProgramCurrentVersion", fields: [currentVersionId], references: [id], onDelete: SetNull)
   publishedAt      DateTime?       @map("published_at") @db.Timestamptz(3)
+
+  savedBy SavedProgram[]
 
   @@unique([coachProfileId, programId])
   @@index([programId])
@@ -1089,6 +1097,16 @@ model ProgramPurchase {
   activatedAt         DateTime?             @map("activated_at") @db.Timestamptz(3)
   completedAt         DateTime?             @map("completed_at") @db.Timestamptz(3)
   cancelledAt         DateTime?             @map("cancelled_at") @db.Timestamptz(3)
+  // Why a purchase ended without being completed, e.g. "payment_expired".
+  cancelReason        String?               @map("cancel_reason")
+  // priceMinor above is what the athlete pays. listPriceMinor is the price
+  // before a promo code; discountMinor is the difference (0 without one).
+  listPriceMinor      Int?                  @map("list_price_minor")
+  discountMinor       Int                   @default(0) @map("discount_minor")
+  promoCodeId         String?               @map("promo_code_id")
+  promoCode           PromoCode?            @relation(fields: [promoCodeId], references: [id], onDelete: Restrict)
+  // A purchase still waiting for payment is cancelled after this time.
+  expiresAt           DateTime?             @map("expires_at") @db.Timestamptz(3)
   createdAt           DateTime              @default(now()) @map("created_at")
   updatedAt           DateTime              @updatedAt @map("updated_at")
 
@@ -1100,6 +1118,9 @@ model ProgramPurchase {
   @@index([athleteProfileId])
   @@index([coachProfileId, status])
   @@index([programId])
+  @@index([purchasedByUserId, status])
+  @@index([promoCodeId])
+  @@index([status, expiresAt])
   @@map("program_purchases")
 }
 
@@ -1114,6 +1135,9 @@ model Payment {
   amountMinor       Int             @map("amount_minor")
   currency          String          @default("INR")
   status            PaymentStatus   @default(PENDING)
+  // How the athlete paid ("upi", "card", "netbanking"), once the gateway says.
+  method            String?
+  failureReason     String?         @map("failure_reason")
   paidAt            DateTime?       @map("paid_at") @db.Timestamptz(3)
   createdAt         DateTime        @default(now()) @map("created_at")
   updatedAt         DateTime        @updatedAt @map("updated_at")
@@ -1689,4 +1713,60 @@ model ProgramChangeItem {
   @@index([requestId])
   @@index([skillId])
   @@map("program_change_items")
+}
+
+// ---------------------------------------------------------------------
+// Athlete booking: promo codes and saved programs
+// ---------------------------------------------------------------------
+
+enum PromoKind {
+  PERCENT @map("percent")
+  FLAT    @map("flat")
+}
+
+// A code an athlete can enter at checkout. Created by admins. `code` is stored
+// in upper case so lookups are case-insensitive. PERCENT: value is 1-100 and
+// maxDiscountMinor caps it. FLAT: value is paise off. Limits are counted from
+// purchases (waiting for payment, active or completed), not stored.
+model PromoCode {
+  id               String    @id @default(cuid())
+  code             String    @unique
+  description      String?
+  kind             PromoKind
+  value            Int
+  maxDiscountMinor Int?      @map("max_discount_minor")
+  minPriceMinor    Int?      @map("min_price_minor")
+  validFrom        DateTime? @map("valid_from") @db.Timestamptz(3)
+  validUntil       DateTime? @map("valid_until") @db.Timestamptz(3)
+  // null = unlimited.
+  maxRedemptions   Int?      @map("max_redemptions")
+  maxPerUser       Int       @default(1) @map("max_per_user")
+  // Optional restriction to one sport or one level.
+  sportId          String?   @map("sport_id")
+  sport            Sport?    @relation(fields: [sportId], references: [id], onDelete: Restrict)
+  programId        String?   @map("program_id")
+  program          Program?  @relation(fields: [programId], references: [id], onDelete: Restrict)
+  isActive         Boolean   @default(true) @map("is_active")
+  createdByUserId  String?   @map("created_by_user_id")
+  createdBy        User?     @relation("PromoCodeCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  purchases ProgramPurchase[]
+
+  @@map("promo_codes")
+}
+
+// The bookmark on a program ("Saved for later"). Points at the coach's
+// published level, which is what an athlete sees and buys.
+model SavedProgram {
+  id             String       @id @default(cuid())
+  userId         String       @map("user_id")
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  coachProgramId String       @map("coach_program_id")
+  coachProgram   CoachProgram @relation(fields: [coachProgramId], references: [id], onDelete: Cascade)
+  createdAt      DateTime     @default(now()) @map("created_at")
+
+  @@unique([userId, coachProgramId])
+  @@map("saved_programs")
 }

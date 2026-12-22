@@ -54,6 +54,11 @@ export class UpdateAthleteProfileDto {
   @IsString()
   cityId?: string | null;
 
+  /** The community (locality) the athlete trains in — send null to clear. Needed before sessions can be booked. */
+  @IsOptional()
+  @IsString()
+  communityId?: string | null;
+
   @IsOptional()
   @IsString()
   emergencyContact?: string | null;

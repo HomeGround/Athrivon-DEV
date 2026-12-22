@@ -3,6 +3,7 @@ import { ConfigModule } from "@nestjs/config";
 import { AdminModule } from "./admin/admin.module";
 import { AthleteProfileModule } from "./athlete-profile/athlete-profile.module";
 import { AuthModule } from "./auth/auth.module";
+import { CoachAvailabilityModule } from "./coach-availability/coach-availability.module";
 import { CurriculaModule } from "./curricula/curricula.module";
 import { CatalogModule } from "./catalog/catalog.module";
 import { CoachProfileModule } from "./coach-profile/coach-profile.module";
@@ -11,6 +12,8 @@ import { EnquiryModule } from "./enquiry/enquiry.module";
 import { LoggingModule } from "./logging/logging.module";
 import { RequestContextMiddleware } from "./logging/request-context.middleware";
 import { PrismaModule } from "./prisma/prisma.module";
+import { ProgramsModule } from "./programs/programs.module";
+import { PurchasesModule } from "./purchases/purchases.module";
 import { SupabaseModule } from "./supabase/supabase.module";
 import { VenueProfileModule } from "./venue-profile/venue-profile.module";
 
@@ -29,6 +32,9 @@ import { VenueProfileModule } from "./venue-profile/venue-profile.module";
     EnquiryModule,
     AdminModule,
     CurriculaModule,
+    ProgramsModule,
+    PurchasesModule,
+    CoachAvailabilityModule,
   ],
 })
 export class AppModule implements NestModule {

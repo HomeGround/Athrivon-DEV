@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
+import { ProgramsService } from "../programs/programs.service";
 import { StorageService } from "../storage/storage.service";
 import type { CoachSort, ListCoachesQueryDto } from "./dto/list-coaches.dto";
 
@@ -38,6 +39,7 @@ export class CoachesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: StorageService,
+    private readonly programs: ProgramsService,
   ) {}
 
   /** The sport a coach's card/profile should display price/experience for — the filtered sport when one's selected and the coach actually teaches it, else whichever sport is flagged primary, else the first by sortOrder. Callers only reach here once `sports.length > 0` is already guaranteed (see the `some: {}` filter in `list`/`detail`). */
@@ -162,9 +164,25 @@ export class CoachesService {
         : feedback.reduce((sum, row) => sum + row.overallRating, 0) /
           reviewCount;
 
+    // Programs athletes can buy from this coach, and how many athletes train with them.
+    const [programCards, athletes] = await Promise.all([
+      this.programs.cardsForCoach(coach.id),
+      this.prisma.programPurchase.findMany({
+        where: {
+          coachProfileId: coach.id,
+          status: { in: ["ACTIVE", "COMPLETED"] },
+        },
+        distinct: ["athleteProfileId"],
+        select: { athleteProfileId: true },
+      }),
+    ]);
+
     return {
       id: coach.id,
       name: coach.user.fullName,
+      programs: programCards,
+      programsCount: programCards.length,
+      athletesCount: athletes.length,
       sport: displaySport.sport.name,
       city: coach.city?.name ?? null,
       neighborhoods: serviceableAreas.map((row) => row.neighborhood.name),

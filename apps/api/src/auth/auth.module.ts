@@ -5,6 +5,7 @@ import { UsersController } from "../users/users.controller";
 import { UsersService } from "../users/users.service";
 import { AuthService } from "./auth.service";
 import { AdminGuard, AdminMfaGuard } from "./guards/admin.guard";
+import { OptionalAuthGuard } from "./guards/optional-auth.guard";
 import { SupabaseAuthGuard } from "./guards/supabase-auth.guard";
 
 // Users and Auth are folded into one module: UsersService exists only to
@@ -22,6 +23,7 @@ import { SupabaseAuthGuard } from "./guards/supabase-auth.guard";
     SupabaseAuthGuard,
     AdminGuard,
     AdminMfaGuard,
+    OptionalAuthGuard,
   ],
   exports: [
     AuthService,
@@ -29,6 +31,7 @@ import { SupabaseAuthGuard } from "./guards/supabase-auth.guard";
     SupabaseAuthGuard,
     AdminGuard,
     AdminMfaGuard,
+    OptionalAuthGuard,
   ],
 })
 export class AuthModule {}
