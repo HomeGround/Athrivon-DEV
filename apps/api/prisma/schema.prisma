@@ -1034,9 +1034,9 @@ model CurriculumModule {
   @@map("modules")
 }
 
-// One thing the coach tests. `targetText` is the target exactly as the
-// client wrote it ("7 of 10"). Hide with isActive, never delete: results
-// reference skills.
+// One thing the coach tests. `targetText` is the benchmark exactly as the
+// client wrote it ("7 of 10"); `description` is its sub-skills, one per line.
+// Hide with isActive, never delete: results reference skills.
 model Skill {
   id           String           @id @default(cuid())
   moduleId     String           @map("module_id")

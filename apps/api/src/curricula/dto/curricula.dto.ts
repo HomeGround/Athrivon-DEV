@@ -76,6 +76,16 @@ export class SkillInputDto {
   @IsString()
   @MaxLength(200)
   targetText?: string | null;
+
+  /**
+   * The skill's sub-skills, one per line, e.g. "Back float\nRoll recovery".
+   * Optional. On PUT /skills, leaving it out keeps what's saved; null clears.
+   */
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(1000)
+  description?: string | null;
 }
 
 export class CreateLevelDto {

@@ -385,6 +385,7 @@ export class CurriculaService {
         id: skill.id,
         name: skill.name,
         targetText: skill.targetText,
+        description: skill.description,
         sortOrder: skill.sortOrder,
         isActive: skill.isActive,
       })),
@@ -494,6 +495,7 @@ export class CurriculaService {
             curriculumId: stage.id,
             name: skill.name,
             targetText: skill.targetText || null,
+            description: skill.description || null,
             sortOrder: index,
           })),
         });
@@ -697,6 +699,11 @@ export class CurriculaService {
             data: {
               name: input.name,
               targetText: input.targetText || null,
+              // Clients that don't send sub-skills keep them.
+              description:
+                input.description === undefined
+                  ? undefined
+                  : input.description || null,
               isActive: true,
               sortOrder: index,
             },
@@ -708,6 +715,7 @@ export class CurriculaService {
               curriculumId,
               name: input.name,
               targetText: input.targetText || null,
+              description: input.description || null,
               sortOrder: index,
             },
           });

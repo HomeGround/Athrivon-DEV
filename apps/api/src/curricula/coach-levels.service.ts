@@ -124,6 +124,8 @@ export class CoachLevelsService {
         id: skill.id,
         name: skill.name,
         sortOrder: skill.sortOrder,
+        // Sub-skills, one per line: Athrivon's, not changed per coach.
+        description: skill.description,
         // What this coach's version says; adminTargetText is the original.
         targetText: overrides.skillTargets?.[skill.id] ?? skill.targetText,
         adminTargetText: skill.targetText,
