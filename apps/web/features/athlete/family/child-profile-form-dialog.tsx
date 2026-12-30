@@ -27,8 +27,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ImageUploadField } from "@/features/dashboard/image-upload-field";
+import { CommunityPicker } from "@/features/shared/community-picker";
 import { GENDER_OPTIONS } from "@/features/athlete/gender-options";
-import type { AthleteProfile } from "@/lib/api/types";
+import type { AthleteProfile, Community, Neighborhood } from "@/lib/api/types";
 
 /** Add/edit dialog for a child profile — only reachable from FamilyManager, which itself only renders for parent accounts. No address fields here — a child is assumed to live at the parent's own address, collected on the parent's own profile. */
 export function ChildProfileFormDialog({
@@ -36,21 +37,25 @@ export function ChildProfileFormDialog({
   onOpenChange,
   editing,
   parentMobile,
-  parentCommunityVenueName,
+  parentCommunityId,
+  communityOptions,
+  neighborhoodOptions,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   editing: AthleteProfile | null;
   /** The parent account's own mobile number — defaults a new child's emergency contact number (still freely editable) rather than leaving it blank. */
   parentMobile: string | null;
-  /** The parent account's own community/venue name — defaults a new child's (still freely editable), since a child trains wherever the parent already listed. */
-  parentCommunityVenueName: string | null;
+  /** The parent account's own community — defaults a new child's (still editable), since a child trains wherever the parent already listed. */
+  parentCommunityId: string | null;
+  communityOptions: Community[];
+  neighborhoodOptions: Neighborhood[];
 }) {
   const [fullName, setFullName] = useState(editing?.fullName ?? "");
   const [dateOfBirth, setDateOfBirth] = useState(editing?.dateOfBirth?.slice(0, 10) ?? "");
   const [gender, setGender] = useState(editing?.gender ?? "");
-  const [communityVenueName, setCommunityVenueName] = useState(
-    editing?.communityVenueName ?? parentCommunityVenueName ?? ""
+  const [communityId, setCommunityId] = useState(
+    editing ? (editing.communityId ?? "") : (parentCommunityId ?? "")
   );
   const [headline, setHeadline] = useState(editing?.headline ?? "");
   const [emergencyPhone, setEmergencyPhone] = useState(editing?.emergencyPhone ?? parentMobile ?? "");
@@ -65,7 +70,7 @@ export function ChildProfileFormDialog({
       fullName: fullName.trim(),
       dateOfBirth: dateOfBirth || null,
       gender: gender.trim() || null,
-      communityVenueName: communityVenueName.trim() || null,
+      communityId: communityId || null,
       headline: headline.trim() || null,
       emergencyPhone: emergencyPhone.trim() || null,
     };
@@ -156,12 +161,13 @@ export function ChildProfileFormDialog({
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="child-community-venue">Community/Venue name</Label>
-            <Input
+            <Label htmlFor="child-community-venue">Community/Venue</Label>
+            <CommunityPicker
               id="child-community-venue"
-              value={communityVenueName}
-              onChange={(event) => setCommunityVenueName(event.target.value)}
-              placeholder="Optional"
+              value={communityId}
+              onChange={setCommunityId}
+              communities={communityOptions}
+              neighborhoods={neighborhoodOptions}
             />
           </div>
 

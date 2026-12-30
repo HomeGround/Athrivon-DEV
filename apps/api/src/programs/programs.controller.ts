@@ -20,8 +20,12 @@ export class ProgramsController {
   constructor(private readonly programs: ProgramsService) {}
 
   @Get()
-  list(@Query() query: ListProgramsQueryDto) {
-    return this.programs.list(query);
+  @OptionalAuth()
+  list(
+    @Req() req: MaybeAuthenticatedRequest,
+    @Query() query: ListProgramsQueryDto,
+  ) {
+    return this.programs.list(query, req.user);
   }
 
   // Before ":id" so "home" isn't read as an id.
@@ -33,8 +37,12 @@ export class ProgramsController {
 
   @Get(":id")
   @OptionalAuth()
-  detail(@Req() req: MaybeAuthenticatedRequest, @Param("id") id: string) {
-    return this.programs.detail(id, req.user);
+  detail(
+    @Req() req: MaybeAuthenticatedRequest,
+    @Param("id") id: string,
+    @Query("athleteProfileId") athleteProfileId?: string,
+  ) {
+    return this.programs.detail(id, req.user, athleteProfileId);
   }
 
   @Post(":id/save")

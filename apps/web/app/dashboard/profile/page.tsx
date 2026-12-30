@@ -29,6 +29,7 @@ export default async function ProfilePage() {
           isParent={user.isParent}
           childCount={user.athleteProfiles.length - 1}
           communityOptions={communityOptions}
+          neighborhoodOptions={neighborhoodOptions}
         />
       );
     }
@@ -57,6 +58,8 @@ export default async function ProfilePage() {
         mobile={user.mobile}
         sportOptions={sportOptions}
         cityOptions={cityOptions}
+        communityOptions={communityOptions}
+        neighborhoodOptions={neighborhoodOptions}
       />
     );
   }

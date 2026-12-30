@@ -14,6 +14,7 @@ export interface AthleteProfileInput {
   addressCountry?: string | null;
   addressZipcode?: string | null;
   communityVenueName?: string | null;
+  communityId?: string | null;
   headline?: string | null;
   cityId?: string | null;
   emergencyContact?: string | null;

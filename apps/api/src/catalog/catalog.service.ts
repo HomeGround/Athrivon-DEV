@@ -71,6 +71,7 @@ export class CatalogService {
   async requireActiveCommunity(communityId: string) {
     const community = await this.prisma.community.findFirst({
       where: { id: communityId, isActive: true },
+      include: { neighborhood: { select: { cityId: true } } },
     });
     if (!community) throw new NotFoundException("Community not found");
     return community;

@@ -38,9 +38,9 @@ export class AthleteProfileService {
 
   private async sharedUpdateData(input: UpdateAthleteProfileDto) {
     if (input.cityId) await this.catalog.requireActiveCity(input.cityId);
-    if (input.communityId) {
-      await this.catalog.requireActiveCommunity(input.communityId);
-    }
+    const community = input.communityId
+      ? await this.catalog.requireActiveCommunity(input.communityId)
+      : null;
 
     return {
       ...(input.fullName !== undefined && { fullName: input.fullName }),
@@ -77,6 +77,11 @@ export class AthleteProfileService {
       ...(input.cityId !== undefined && { cityId: input.cityId || null }),
       ...(input.communityId !== undefined && {
         communityId: input.communityId || null,
+      }),
+      // The picked community also settles its name and city.
+      ...(community && {
+        communityVenueName: community.name,
+        cityId: community.neighborhood.cityId,
       }),
       ...(input.emergencyContact !== undefined && {
         emergencyContact: optionalString(input.emergencyContact),
@@ -125,9 +130,9 @@ export class AthleteProfileService {
     }
 
     if (input.cityId) await this.catalog.requireActiveCity(input.cityId);
-    if (input.communityId) {
-      await this.catalog.requireActiveCommunity(input.communityId);
-    }
+    const community = input.communityId
+      ? await this.catalog.requireActiveCommunity(input.communityId)
+      : null;
 
     return this.prisma.athleteProfile.create({
       data: {
@@ -145,6 +150,10 @@ export class AthleteProfileService {
         communityVenueName: optionalString(input.communityVenueName),
         cityId: input.cityId || null,
         communityId: input.communityId || null,
+        ...(community && {
+          communityVenueName: community.name,
+          cityId: community.neighborhood.cityId,
+        }),
         emergencyContact: optionalString(input.emergencyContact),
         emergencyPhone: optionalString(input.emergencyPhone),
       },

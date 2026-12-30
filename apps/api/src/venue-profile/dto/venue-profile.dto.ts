@@ -40,6 +40,35 @@ export class ProfileHeaderDto {
   cityId?: string | null;
 }
 
+/** Send one: a community from the catalog, or the typed name if it isn't listed. */
+export class UpdateCommunityDto {
+  @IsOptional()
+  @IsString()
+  communityId?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  communityName?: string;
+}
+
+export class LinkVenueCommunityDto {
+  /** An existing community… */
+  @IsOptional()
+  @IsString()
+  communityId?: string;
+
+  /** …or a new one to add to the catalog, under this neighborhood. */
+  @IsOptional()
+  @IsString()
+  neighborhoodId?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  name?: string;
+}
+
 export class UpdateDescriptionDto {
   @IsString()
   description!: string;

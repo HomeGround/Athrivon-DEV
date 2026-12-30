@@ -8,6 +8,7 @@ import {
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { Prisma } from "@prisma/client";
+import { requireBookingVenue } from "../common/booking-venue";
 import { EmailService } from "../email/email.service";
 import {
   backingStageId,
@@ -76,6 +77,11 @@ export class PurchasesService {
     const values = sellableValues(live);
     if (!values) throw new NotFoundException("Program not found");
     const stageId = await backingStageId(this.prisma, live.programId);
+    await requireBookingVenue(this.prisma, {
+      communityId: athlete.communityId,
+      coachProfileId: live.coachProfileId,
+      sportId: live.program.sportId,
+    });
 
     const tuple = {
       athleteProfileId: athlete.id,
@@ -237,6 +243,17 @@ export class PurchasesService {
       void this.sendReceipt(purchase.id, null);
       return { free: true, purchase: await this.present(user, purchaseId) };
     }
+
+    // Checked again here: the venue or the coach's areas may have changed.
+    const athlete = await this.prisma.athleteProfile.findUniqueOrThrow({
+      where: { id: purchase.athleteProfileId },
+      select: { communityId: true },
+    });
+    await requireBookingVenue(this.prisma, {
+      communityId: athlete.communityId,
+      coachProfileId: purchase.coachProfileId,
+      sportId: purchase.program.sportId,
+    });
 
     const provider = this.providers.get();
     const existing = await this.prisma.payment.findFirst({

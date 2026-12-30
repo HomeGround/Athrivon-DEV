@@ -18,6 +18,11 @@ export const PROGRAM_SORTS = [
 export type ProgramSort = (typeof PROGRAM_SORTS)[number];
 
 export class ListProgramsQueryDto {
+  /** Whose community decides which coaches are shown (default: the signed-in athlete's own). */
+  @IsOptional()
+  @IsString()
+  athleteProfileId?: string;
+
   @IsOptional()
   @IsString()
   sportId?: string;
@@ -60,6 +65,11 @@ export class ListProgramsQueryDto {
 }
 
 export class HomeQueryDto {
+  /** Whose community decides which coaches are shown (default: the signed-in athlete's own). */
+  @IsOptional()
+  @IsString()
+  athleteProfileId?: string;
+
   /** Comma-separated sport ids from the "What do you play?" picker. */
   @IsOptional()
   @IsString()

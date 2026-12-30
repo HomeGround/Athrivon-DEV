@@ -17,6 +17,7 @@ import {
   weekdayOf,
   weekStartOf,
 } from "../common/ist";
+import { requireBookingVenue } from "../common/booking-venue";
 import { PrismaService } from "../prisma/prisma.service";
 import type { UserWithProfiles } from "../users/users.service";
 import {
@@ -625,55 +626,14 @@ export class SessionsService {
       throw conflict("NO_ENROLLMENT", "This program isn't ready for booking");
     }
 
-    const communityId = purchase.athleteProfile.communityId;
-    if (!communityId) {
-      throw conflict(
-        "ATHLETE_COMMUNITY_REQUIRED",
-        "Choose the athlete's community (locality) before booking sessions",
-      );
-    }
-    const venue = await this.prisma.venueProfile.findUnique({
-      where: { communityId },
-      include: {
-        sportsSupported: {
-          where: { sportId: purchase.program.sportId },
-          include: {
-            facilities: {
-              include: { availability: true },
-              orderBy: [{ sortOrder: "asc" }, { label: "asc" }],
-            },
-          },
-        },
+    const { venueProfileId, facilities } = await requireBookingVenue(
+      this.prisma,
+      {
+        communityId: purchase.athleteProfile.communityId,
+        coachProfileId: purchase.coachProfileId,
+        sportId: purchase.program.sportId,
       },
-    });
-    if (!venue) {
-      throw conflict(
-        "NO_VENUE_IN_COMMUNITY",
-        "There is no venue in the athlete's community yet",
-      );
-    }
-    const works = await this.prisma.coachVenue.findUnique({
-      where: {
-        coachProfileId_venueProfileId: {
-          coachProfileId: purchase.coachProfileId,
-          venueProfileId: venue.id,
-        },
-      },
-      select: { id: true },
-    });
-    if (!works) {
-      throw conflict(
-        "COACH_NOT_AT_VENUE",
-        "This coach doesn't train at the venue in the athlete's community",
-      );
-    }
-    const facilities = venue.sportsSupported.flatMap((s) => s.facilities);
-    if (facilities.length === 0) {
-      throw conflict(
-        "NO_FACILITY",
-        "The venue has no court set up for this sport yet",
-      );
-    }
+    );
 
     return {
       purchase: {
@@ -687,7 +647,7 @@ export class SessionsService {
       enrollmentId: enrollment.id,
       perWeek: enrollment.sessionsPerWeek,
       slotMs: enrollment.sessionMinutes * 60_000,
-      venueProfileId: venue.id,
+      venueProfileId,
       facilities,
     };
   }

@@ -5,8 +5,9 @@ import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type SubmitEvent } from "react";
-import { fetchSports } from "@/lib/api/catalog";
-import type { Sport } from "@/lib/api/types";
+import { fetchCommunities, fetchNeighborhoods, fetchSports } from "@/lib/api/catalog";
+import { CommunityPicker } from "@/features/shared/community-picker";
+import type { Community, Neighborhood, Sport } from "@/lib/api/types";
 import { validateEmail, validateMobile, validatePassword } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
@@ -95,6 +96,8 @@ export function AuthForm() {
   const [forgotStatus, setForgotStatus] = useState<"idle" | "loading" | "error" | "sent">("idle");
   const [forgotError, setForgotError] = useState<string | null>(null);
   const [sports, setSports] = useState<Sport[]>([]);
+  const [communities, setCommunities] = useState<Community[]>([]);
+  const [neighborhoods, setNeighborhoods] = useState<Neighborhood[]>([]);
   const isSignup = mode === "signup";
   const isForgotPassword = mode === "forgot-password";
 
@@ -106,6 +109,17 @@ export function AuthForm() {
       .then(setSports)
       .catch(() => setSports([]));
   }, [role, sports.length]);
+
+  // Same for the community catalog, which only venues pick at signup.
+  useEffect(() => {
+    if (role !== "Communities & Venues" || communities.length > 0) return;
+    Promise.all([fetchCommunities(), fetchNeighborhoods()])
+      .then(([communityList, neighborhoodList]) => {
+        setCommunities(communityList);
+        setNeighborhoods(neighborhoodList);
+      })
+      .catch(() => setCommunities([]));
+  }, [role, communities.length]);
 
   function switchMode(nextMode: AuthMode) {
     setMode(nextMode);
@@ -201,6 +215,8 @@ export function AuthForm() {
           }),
           ...(role === "Communities & Venues" && {
             address: formValues.address,
+            community_id: formValues.communityId || undefined,
+            community_name: formValues.communityName?.trim() || undefined,
             sports_supported: (formValues.sportsSupported ?? "")
               .split(",")
               .map((item) => item.trim())
@@ -515,6 +531,30 @@ export function AuthForm() {
                             </button>
                           </div>
                         </>
+                      )}
+
+                      {isSignup && role === "Communities & Venues" && (
+                        <div className="space-y-2">
+                          <Label htmlFor="signup-community">Community (optional)</Label>
+                          <CommunityPicker
+                            id="signup-community"
+                            value={formValues.communityId ?? ""}
+                            onChange={(value) => handleFieldChange("communityId", value)}
+                            communities={communities}
+                            neighborhoods={neighborhoods}
+                            emptyMessage="Not in our list. Type its name below."
+                          />
+                          {!formValues.communityId && (
+                            <Input
+                              aria-label="Community name, if not listed"
+                              placeholder="Not listed? Type your community name"
+                              className="h-11"
+                              maxLength={100}
+                              value={formValues.communityName ?? ""}
+                              onChange={(event) => handleFieldChange("communityName", event.target.value)}
+                            />
+                          )}
+                        </div>
                       )}
 
                       {isSignup && signupStatus === "error" && signupError && (

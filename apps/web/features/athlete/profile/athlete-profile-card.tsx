@@ -2,19 +2,9 @@
 
 import Link from "next/link";
 import { Check, MapPin, Pencil, Users } from "lucide-react";
-import { useMemo, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import {
-  Combobox,
-  ComboboxContent,
-  ComboboxEmpty,
-  ComboboxIcon,
-  ComboboxInput,
-  ComboboxInputGroup,
-  ComboboxItem,
-  ComboboxList,
-} from "@/components/ui/combobox";
 import {
   Dialog,
   DialogContent,
@@ -35,6 +25,7 @@ import {
 import { SectionCard } from "@/features/dashboard/section-card";
 import { ImageUploadField } from "@/features/dashboard/image-upload-field";
 import { AddressFieldset, type AddressFields } from "@/features/athlete/address-fieldset";
+import { CommunityPicker } from "@/features/shared/community-picker";
 import { GENDER_OPTIONS } from "@/features/athlete/gender-options";
 import { useDeleteAction, useSaveAction } from "@/hooks/use-save-action";
 import {
@@ -45,7 +36,7 @@ import {
   uploadAthleteCoverImage,
 } from "@/lib/api/athlete-profile";
 import { getInitials } from "@/lib/utils";
-import type { AthleteProfile, Community } from "@/lib/api/types";
+import type { AthleteProfile, Community, Neighborhood } from "@/lib/api/types";
 
 /** Top-level page content for /dashboard/profile when signed in as an athlete — the account holder's own profile, plus a link into My Family for parent accounts. */
 export function AthleteProfileCard({
@@ -55,14 +46,16 @@ export function AthleteProfileCard({
   isParent,
   childCount,
   communityOptions,
+  neighborhoodOptions,
 }: {
   profile: AthleteProfile;
   email: string;
   mobile: string | null;
   isParent: boolean;
   childCount: number;
-  /** The platform's active community catalog, for the Community/Venue name picker — free text is still allowed when nothing matches. */
+  /** The platform's active community catalog, for the Community/Venue picker. */
   communityOptions: Community[];
+  neighborhoodOptions: Neighborhood[];
 }) {
   const [headerDialogOpen, setHeaderDialogOpen] = useState(false);
   const [fullName, setFullName] = useState(profile.fullName);
@@ -76,11 +69,7 @@ export function AthleteProfileCard({
     country: profile.addressCountry,
     zipcode: profile.addressZipcode,
   });
-  const [communityVenueName, setCommunityVenueName] = useState(profile.communityVenueName ?? "");
-  const communityNames = useMemo(
-    () => Array.from(new Set(communityOptions.map((community) => community.name))),
-    [communityOptions]
-  );
+  const [communityId, setCommunityId] = useState(profile.communityId ?? "");
   const { saving, saved, error, save } = useSaveAction();
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -96,7 +85,7 @@ export function AthleteProfileCard({
         addressState: address.state?.trim() || null,
         addressCountry: address.country?.trim() || null,
         addressZipcode: address.zipcode?.trim() || null,
-        communityVenueName: communityVenueName.trim() || null,
+        communityId: communityId || null,
       })
     );
   }
@@ -239,33 +228,19 @@ export function AthleteProfileCard({
             <AddressFieldset idPrefix="athlete-address" value={address} onChange={setAddress} />
 
             <div className="space-y-2">
-              <Label htmlFor="athlete-community-venue">Community/Venue name</Label>
-              <Combobox
-                value={communityVenueName}
-                onValueChange={(value) => setCommunityVenueName(value ?? "")}
-                inputValue={communityVenueName}
-                onInputValueChange={(value) => setCommunityVenueName(value)}
-                items={communityNames}
-                autoHighlight
-              >
-                <ComboboxInputGroup>
-                  <ComboboxInput
-                    id="athlete-community-venue"
-                    placeholder="Start typing to search, or enter your own"
-                  />
-                  <ComboboxIcon />
-                </ComboboxInputGroup>
-                <ComboboxContent>
-                  <ComboboxEmpty>Not in our list — what you&apos;ve typed will still be saved.</ComboboxEmpty>
-                  <ComboboxList>
-                    {(item: string) => (
-                      <ComboboxItem key={item} value={item}>
-                        {item}
-                      </ComboboxItem>
-                    )}
-                  </ComboboxList>
-                </ComboboxContent>
-              </Combobox>
+              <Label htmlFor="athlete-community-venue">Community/Venue</Label>
+              <CommunityPicker
+                id="athlete-community-venue"
+                value={communityId}
+                onChange={setCommunityId}
+                communities={communityOptions}
+                neighborhoods={neighborhoodOptions}
+              />
+              {!communityId && profile.communityVenueName && (
+                <p className="text-xs text-muted-foreground">
+                  You entered &quot;{profile.communityVenueName}&quot;. Pick it from the list to book sessions.
+                </p>
+              )}
             </div>
           </div>
         </SectionCard>

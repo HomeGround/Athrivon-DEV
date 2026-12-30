@@ -1,9 +1,14 @@
 import { redirect } from "next/navigation";
 import { FamilyManager } from "@/features/athlete/family/family-manager";
+import { fetchCommunities, fetchNeighborhoods } from "@/lib/api/catalog";
 import { requireAthleteUser } from "@/lib/auth/session";
 
 export default async function FamilyPage() {
-  const user = await requireAthleteUser();
+  const [user, communityOptions, neighborhoodOptions] = await Promise.all([
+    requireAthleteUser(),
+    fetchCommunities(),
+    fetchNeighborhoods(),
+  ]);
 
   // Non-parent athletes have no child profiles and can't add any — see the
   // note on User.isParent in schema.prisma.
@@ -13,7 +18,9 @@ export default async function FamilyPage() {
     <FamilyManager
       childProfiles={user.childProfiles}
       parentMobile={user.mobile}
-      parentCommunityVenueName={user.selfProfile.communityVenueName}
+      parentCommunityId={user.selfProfile.communityId}
+      communityOptions={communityOptions}
+      neighborhoodOptions={neighborhoodOptions}
     />
   );
 }

@@ -23,11 +23,6 @@ const coachDetailInclude = {
     include: { neighborhood: true },
     orderBy: { neighborhood: { sortOrder: "asc" as const } },
   },
-  venues: {
-    include: {
-      venueProfile: { include: { user: { select: { fullName: true } } } },
-    },
-  },
   feedback: {
     include: { athleteProfile: { select: { fullName: true } } },
     orderBy: { createdAt: "desc" as const },
@@ -92,7 +87,18 @@ export class CoachesService {
         ...(neighborhoodId && {
           serviceableAreas: { some: { neighborhoodId } },
         }),
-        ...(venueId && { venues: { some: { venueProfileId: venueId } } }),
+        // A coach trains at the venues in the neighborhoods they serve.
+        ...(venueId && {
+          AND: {
+            serviceableAreas: {
+              some: {
+                neighborhood: {
+                  communities: { some: { venue: { id: venueId } } },
+                },
+              },
+            },
+          },
+        }),
         ...(q && {
           OR: [
             { user: { fullName: { contains: q, mode: "insensitive" } } },
@@ -154,7 +160,7 @@ export class CoachesService {
     }
 
     const displaySport = this.pickDisplaySport(coach.sports);
-    const { mediaItems, venues, feedback, serviceableAreas, ...rest } = coach;
+    const { mediaItems, feedback, serviceableAreas, ...rest } = coach;
     const { avatarUrl, coverImageUrl } = this.storage.withProfileUrls(rest);
 
     const reviewCount = feedback.length;
@@ -165,7 +171,7 @@ export class CoachesService {
           reviewCount;
 
     // Programs athletes can buy from this coach, and how many athletes train with them.
-    const [programCards, athletes] = await Promise.all([
+    const [programCards, athletes, venues] = await Promise.all([
       this.programs.cardsForCoach(coach.id),
       this.prisma.programPurchase.findMany({
         where: {
@@ -174,6 +180,16 @@ export class CoachesService {
         },
         distinct: ["athleteProfileId"],
         select: { athleteProfileId: true },
+      }),
+      this.prisma.venueProfile.findMany({
+        where: {
+          community: {
+            neighborhoodId: {
+              in: serviceableAreas.map((row) => row.neighborhoodId),
+            },
+          },
+        },
+        select: { user: { select: { fullName: true } } },
       }),
     ]);
 
@@ -207,7 +223,7 @@ export class CoachesService {
       certifications: coach.certifications,
       achievements: coach.achievements,
       mediaItems: mediaItems.map((item) => this.storage.withMediaItemUrl(item)),
-      facilities: venues.map((v) => v.venueProfile.user.fullName),
+      facilities: venues.map((venue) => venue.user.fullName),
       testimonials: feedback.map((row) => ({
         id: row.id,
         name: row.athleteProfile.fullName,

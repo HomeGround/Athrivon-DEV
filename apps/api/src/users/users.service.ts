@@ -1,9 +1,13 @@
-import { Injectable } from "@nestjs/common";
+import { Injectable, Logger } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import type { User as SupabaseUser } from "@supabase/supabase-js";
 import { CatalogService } from "../catalog/catalog.service";
 import { optionalString } from "../common/optional-string";
 import { PrismaService } from "../prisma/prisma.service";
+import {
+  communityToReview,
+  linkedCommunity,
+} from "../venue-profile/venue-community";
 
 /** Coach-only signup fields, captured in Supabase's user_metadata alongside full_name/mobile/role. */
 interface CoachSignupMetadata {
@@ -20,6 +24,8 @@ interface VenueSignupMetadata {
   address?: string;
   sports_supported?: string[];
   amenities?: string[];
+  community_id?: string;
+  community_name?: string;
 }
 
 const SELF_SERVICE_ROLES = [
@@ -99,6 +105,8 @@ export type UserWithProfiles = Prisma.UserGetPayload<typeof userWithProfiles>;
 
 @Injectable()
 export class UsersService {
+  private readonly logger = new Logger(UsersService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly catalog: CatalogService,
@@ -313,6 +321,8 @@ export class UsersService {
       },
     });
 
+    await this.seedVenueCommunity(profile.id, metadata);
+
     const requestedSports = (metadata.sports_supported ?? [])
       .filter(
         (name): name is string =>
@@ -340,6 +350,37 @@ export class UsersService {
       where: { id: userId },
       ...userWithProfiles,
     });
+  }
+
+  /**
+   * Best-effort like the rest of the signup seeding: a community that is gone
+   * or already has a venue is left empty, to be picked on the profile page.
+   */
+  private async seedVenueCommunity(
+    venueProfileId: string,
+    metadata: VenueSignupMetadata,
+  ) {
+    const name = optionalString(metadata.community_name);
+    try {
+      if (metadata.community_id) {
+        const community = await this.catalog.requireActiveCommunity(
+          metadata.community_id,
+        );
+        await this.prisma.venueProfile.update({
+          where: { id: venueProfileId },
+          data: linkedCommunity(community),
+        });
+      } else if (name) {
+        await this.prisma.venueProfile.update({
+          where: { id: venueProfileId },
+          data: communityToReview(name),
+        });
+      }
+    } catch (error) {
+      this.logger.warn(
+        `Community not set for venue ${venueProfileId}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
   }
 
   /** No signup metadata to seed — see the note on getOrCreateUser. Which coach(es) this assistant works under is set later via CoachAssistantAssignment, through the admin page. */

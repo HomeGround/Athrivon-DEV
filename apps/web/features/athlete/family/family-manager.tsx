@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useConfirmDeleteAction } from "@/hooks/use-save-action";
 import { removeChildProfile } from "@/lib/api/athlete-profile";
-import type { AthleteProfile } from "@/lib/api/types";
+import type { AthleteProfile, Community, Neighborhood } from "@/lib/api/types";
 import { SectionCard } from "@/features/dashboard/section-card";
 import { ChildProfileFormDialog } from "./child-profile-form-dialog";
 
@@ -16,13 +16,17 @@ import { ChildProfileFormDialog } from "./child-profile-form-dialog";
 export function FamilyManager({
   childProfiles,
   parentMobile,
-  parentCommunityVenueName,
+  parentCommunityId,
+  communityOptions,
+  neighborhoodOptions,
 }: {
   childProfiles: AthleteProfile[];
   /** The parent account's own mobile number — defaults a new child's emergency contact number. */
   parentMobile: string | null;
-  /** The parent account's own community/venue name — defaults a new child's, since a child trains wherever the parent already listed. */
-  parentCommunityVenueName: string | null;
+  /** The parent account's own community — defaults a new child's. */
+  parentCommunityId: string | null;
+  communityOptions: Community[];
+  neighborhoodOptions: Neighborhood[];
 }) {
   const [addOpen, setAddOpen] = useState(false);
   const [editing, setEditing] = useState<AthleteProfile | null>(null);
@@ -121,7 +125,9 @@ export function FamilyManager({
         onOpenChange={setAddOpen}
         editing={null}
         parentMobile={parentMobile}
-        parentCommunityVenueName={parentCommunityVenueName}
+        parentCommunityId={parentCommunityId}
+        communityOptions={communityOptions}
+        neighborhoodOptions={neighborhoodOptions}
       />
       <ChildProfileFormDialog
         key={editing?.id ?? "edit-child"}
@@ -129,7 +135,9 @@ export function FamilyManager({
         onOpenChange={(open) => !open && setEditing(null)}
         editing={editing}
         parentMobile={parentMobile}
-        parentCommunityVenueName={parentCommunityVenueName}
+        parentCommunityId={parentCommunityId}
+        communityOptions={communityOptions}
+        neighborhoodOptions={neighborhoodOptions}
       />
       <ConfirmDialog {...dialogProps} />
     </div>

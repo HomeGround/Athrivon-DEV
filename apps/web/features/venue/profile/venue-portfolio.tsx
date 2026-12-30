@@ -5,7 +5,8 @@ import { VenueDescriptionSection } from "./venue-description-section";
 import { VenueMediaGallerySection } from "./venue-media-gallery-section";
 import { VenueProfileHeaderCard } from "./venue-profile-header-card";
 import { VenueSportsSection } from "./venue-sports-section";
-import type { City, Sport, VenueProfile } from "@/lib/api/types";
+import { VenueCommunitySection } from "./venue-community-section";
+import type { City, Community, Neighborhood, Sport, VenueProfile } from "@/lib/api/types";
 
 export function VenuePortfolio({
   profile,
@@ -14,6 +15,8 @@ export function VenuePortfolio({
   mobile,
   sportOptions,
   cityOptions,
+  communityOptions,
+  neighborhoodOptions,
 }: {
   profile: VenueProfile;
   fullName: string;
@@ -23,6 +26,8 @@ export function VenuePortfolio({
   sportOptions: Sport[];
   /** The platform's active city catalog, for the header's city picker. */
   cityOptions: City[];
+  communityOptions: Community[];
+  neighborhoodOptions: Neighborhood[];
 }) {
   return (
     <div className="mx-auto w-full max-w-3xl space-y-6 px-4 pb-16">
@@ -32,6 +37,11 @@ export function VenuePortfolio({
         email={email}
         mobile={mobile}
         cityOptions={cityOptions}
+      />
+      <VenueCommunitySection
+        profile={profile}
+        communityOptions={communityOptions}
+        neighborhoodOptions={neighborhoodOptions}
       />
       <VenueDescriptionSection description={profile.description} />
       <VenueSportsSection sports={profile.sportsSupported} sportOptions={sportOptions} />

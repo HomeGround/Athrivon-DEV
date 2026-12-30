@@ -24,6 +24,7 @@ import { VenueProfileService } from "./venue-profile.service";
 import {
   AddFacilityIssueDto,
   ProfileHeaderDto,
+  UpdateCommunityDto,
   SetFacilityAvailabilityDto,
   UpdateAddressDto,
   UpdateAmenitiesDto,
@@ -51,6 +52,15 @@ export class VenueProfileController {
     @Body() body: ProfileHeaderDto,
   ) {
     const profile = await this.service.updateHeader(req.user, body);
+    return this.storage.withVenueProfileUrls(profile);
+  }
+
+  @Patch("community")
+  async updateCommunity(
+    @Req() req: AuthenticatedRequest,
+    @Body() body: UpdateCommunityDto,
+  ) {
+    const profile = await this.service.updateCommunity(req.user, body);
     return this.storage.withVenueProfileUrls(profile);
   }
 

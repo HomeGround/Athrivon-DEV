@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -8,7 +9,13 @@ import { optionalString } from "../common/optional-string";
 import { PrismaService } from "../prisma/prisma.service";
 import { StorageService } from "../storage/storage.service";
 import type { UserWithProfiles } from "../users/users.service";
+import {
+  communityToReview,
+  linkedCommunity,
+  rethrowCommunityTaken,
+} from "./venue-community";
 import type {
+  UpdateCommunityDto,
   AddFacilityIssueDto,
   ProfileHeaderDto,
   SetFacilityAvailabilityDto,
@@ -59,6 +66,23 @@ export class VenueProfileService {
         }),
       },
     });
+  }
+
+  async updateCommunity(user: UserWithProfiles, input: UpdateCommunityDto) {
+    const profileId = this.requireVenueProfileId(user);
+    const name = input.communityName?.trim();
+    if (!input.communityId && !name) {
+      throw new BadRequestException("Choose a community or type its name");
+    }
+    const data = input.communityId
+      ? linkedCommunity(
+          await this.catalog.requireActiveCommunity(input.communityId),
+        )
+      : communityToReview(name as string);
+
+    return this.prisma.venueProfile
+      .update({ where: { id: profileId }, data })
+      .catch(rethrowCommunityTaken);
   }
 
   /** Shared by uploadLogo/uploadCoverImage — uploads the file, deletes the object it replaces, and writes the new path. */

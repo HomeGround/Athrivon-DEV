@@ -7,6 +7,14 @@ export interface ProfileHeaderInput {
   cityId?: string | null;
 }
 
+/** Send one: a community from the list, or the typed name if it isn't there. */
+export function updateCommunity(input: { communityId?: string; communityName?: string }) {
+  return apiFetch<VenueProfile>("/api/venue-profile/community", {
+    method: "PATCH",
+    body: JSON.stringify(input),
+  });
+}
+
 export interface SportInput {
   sportId: string;
   rentPerHour: number;

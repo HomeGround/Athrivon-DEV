@@ -273,6 +273,8 @@ export interface VenueMediaItem {
 }
 
 export interface VenueProfile {
+  communityId: string | null;
+  communityNameEntered: string | null;
   id: string;
   userId: string;
   logoUrl: string | null;
@@ -312,6 +314,7 @@ export interface AthleteProfile {
   addressCountry: string | null;
   addressZipcode: string | null;
   communityVenueName: string | null;
+  communityId: string | null;
   cityId: string | null;
   city: City | null;
   emergencyContact: string | null;

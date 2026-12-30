@@ -75,7 +75,13 @@ export class ProgramsService {
   // Browse
   // ----------------------------------------------------------------------
 
-  async list(query: ListProgramsQueryDto) {
+  /** Published levels; for an athlete, only coaches serving their neighborhood. */
+  async list(query: ListProgramsQueryDto, user?: UserWithProfiles) {
+    const area = await this.areaOf(user, query.athleteProfileId);
+    return this.search(query, area.neighborhoodId);
+  }
+
+  private async search(query: ListProgramsQueryDto, neighborhoodId?: string) {
     const rows = await this.prisma.coachProgram.findMany({
       where: {
         ...liveWhere,
@@ -87,6 +93,9 @@ export class ProgramsService {
         coachProfile: {
           user: { deactivatedAt: null },
           ...(query.cityId && { cityId: query.cityId }),
+          ...(neighborhoodId && {
+            serviceableAreas: { some: { neighborhoodId } },
+          }),
         },
         ...(query.q && {
           OR: [
@@ -143,12 +152,19 @@ export class ProgramsService {
       .split(",")
       .map((id) => id.trim())
       .filter(Boolean);
+    const { profile, neighborhoodId } = await this.areaOf(
+      user,
+      query.athleteProfileId,
+    );
+    // A neighborhood is already narrower than a city.
     const cityId =
       query.cityId ??
-      user?.athleteProfiles.find((profile) => profile.isSelf)?.cityId ??
-      undefined;
+      (neighborhoodId ? undefined : (profile?.cityId ?? undefined));
 
-    const all = await this.list({ cityId, sort: "popular", limit: 50 });
+    const all = await this.search(
+      { cityId, sort: "popular", limit: 50 },
+      neighborhoodId,
+    );
     const picked =
       (sportIds.length > 0
         ? all.items.find((item) => sportIds.includes(item.sport.id))
@@ -166,7 +182,11 @@ export class ProgramsService {
   // Detail
   // ----------------------------------------------------------------------
 
-  async detail(coachProgramId: string, user?: UserWithProfiles) {
+  async detail(
+    coachProgramId: string,
+    user?: UserWithProfiles,
+    athleteProfileId?: string,
+  ) {
     const live = await requireLive(this.prisma, coachProgramId);
     const card = this.card(live);
     if (!card) throw new NotFoundException("Program not found");
@@ -193,7 +213,7 @@ export class ProgramsService {
               select: { id: true },
             })
           : null,
-        this.venueFor(live.coachProfileId, user),
+        this.venueFor(live.coachProfileId, user, athleteProfileId),
       ]);
 
     const coach = live.coachProfile;
@@ -290,35 +310,54 @@ export class ProgramsService {
     return rows.length;
   }
 
+  /** The athlete a browse request is for, and their community's neighborhood. */
+  private async areaOf(user?: UserWithProfiles, athleteProfileId?: string) {
+    const profile = user?.athleteProfiles.find((p) =>
+      athleteProfileId ? p.id === athleteProfileId : p.isSelf,
+    );
+    if (athleteProfileId && !profile) {
+      throw new NotFoundException("Athlete not found");
+    }
+    const community = profile?.communityId
+      ? await this.prisma.community.findUnique({
+          where: { id: profile.communityId },
+          select: { id: true, neighborhoodId: true },
+        })
+      : null;
+    return {
+      profile,
+      communityId: community?.id,
+      neighborhoodId: community?.neighborhoodId,
+    };
+  }
+
   /**
-   * "Where you'll train": the venue in the athlete's own community when this
-   * coach works there, otherwise the coach's first venue.
+   * "Where you'll train": the venue of the athlete's community, when this coach
+   * serves its neighborhood.
    */
-  private async venueFor(coachProfileId: string, user?: UserWithProfiles) {
-    const communityId = user?.athleteProfiles.find(
-      (profile) => profile.isSelf,
-    )?.communityId;
-    const coachVenues = await this.prisma.coachVenue.findMany({
-      where: { coachProfileId },
-      orderBy: { sortOrder: "asc" },
-      include: {
-        venueProfile: {
-          include: {
-            user: { select: { fullName: true } },
-            city: { select: { name: true } },
-            community: {
-              select: { id: true, name: true, neighborhood: true },
-            },
+  private async venueFor(
+    coachProfileId: string,
+    user?: UserWithProfiles,
+    athleteProfileId?: string,
+  ) {
+    const { communityId } = await this.areaOf(user, athleteProfileId);
+    if (!communityId) return null;
+    const venue = await this.prisma.venueProfile.findFirst({
+      where: {
+        communityId,
+        community: {
+          neighborhood: {
+            coachServiceableAreas: { some: { coachProfileId } },
           },
         },
       },
+      include: {
+        user: { select: { fullName: true } },
+        city: { select: { name: true } },
+        community: { select: { name: true, neighborhood: true } },
+      },
     });
-    const chosen =
-      coachVenues.find(
-        (cv) => communityId && cv.venueProfile.communityId === communityId,
-      ) ?? coachVenues[0];
-    if (!chosen) return null;
-    const venue = chosen.venueProfile;
+    if (!venue) return null;
     return {
       id: venue.id,
       name: venue.user.fullName,
